@@ -1,0 +1,226 @@
+"""
+CoppeliaSim Çoklu Robot Görev Yönetim Sistemi - Ana Dosya
+Multi-Robot Task Management System for CoppeliaSim - Main File
+
+Bu dosya modülleri import eder ve basit bir örnek kullanım sağlar.
+Daha fazla örnek için multi_robot_example.py dosyasına bakın.
+"""
+
+from coppeliasim_zmqremoteapi_client import RemoteAPIClient
+import time
+
+# Modülleri import et
+from constants import *
+from planner import AStarPlanner
+from task import Task
+from robot import Robot
+from task_manager import TaskManager
+from utils import scan_simulation_objects
+
+# GUI Harita görselleştirme
+try:
+    from map_visualizer import init_visualizer, get_visualizer, run_gui_loop
+    GUI_AVAILABLE = True
+except ImportError:
+    GUI_AVAILABLE = False
+    print("PyQt5 bulunamadi, GUI goerselleştirme devre disi")
+    print("  Kurulum: pip install PyQt5")
+
+
+# ========================
+# ANA PROGRAM
+# ========================
+
+if __name__ == "__main__":
+    print("="*60)
+    print("CoppeliaSim Coklu Robot Gorev Yonetim Sistemi")
+    print("="*60)
+    print()
+    
+    if not GUI_AVAILABLE:
+        print("HATA: PyQt5 gereklidir. Lutfen 'pip install PyQt5' komutuyla yukleyin.")
+        exit(1)
+    
+    # CoppeliaSim'e baglan
+    client = RemoteAPIClient()
+    sim = client.getObject('sim')
+    print("CoppeliaSim'e baglandi\n")
+    
+    # Planlayici olustur
+    planner = AStarPlanner(GRID_SIZE_X, GRID_SIZE_Y, GRID_RESOLUTION, 
+                          GRID_OFFSET_X, GRID_OFFSET_Y)
+    
+    # Gorev yoneticisi olustur
+    task_manager = TaskManager()
+    
+    # Robot ekle (ornek - tek robot)
+    try:
+        robot1 = Robot(sim, "PioneerP3DX[0]", planner, robot_id="R1")
+        task_manager.add_robot(robot1)
+        # Birden fazla robot eklemek icin:
+        # robot2 = Robot(sim, "PioneerP3DX[1]", planner, robot_id="R2")
+        # task_manager.add_robot(robot2)
+        print("Robot(lar) eklendi\n")
+    except Exception as e:
+        print(f"Robot eklenemedi: {e}")
+        exit(1)
+    
+    # Simulasyon durumu - mutable dictionary kullaniyoruz
+    state = {
+        'started': False,
+        'iteration': 0
+    }
+    
+    # Callback fonksiyonlari
+    def on_start():
+        """Simulasyonu baslat"""
+        print("\n--- Simulasyon baslatiliyor ---")
+        sim.startSimulation()
+        time.sleep(0.5)
+        
+        # Haritayi tara (opsiyonel - dinamik mod icin False yapin)
+        ENABLE_STATIC_SCAN = False  # Dinamik mod icin False
+        scan_simulation_objects(sim, planner, ["PioneerP3DX"], enabled=ENABLE_STATIC_SCAN)
+        
+        # Sinir duvarlari ekle
+        if ADD_BOUNDARY_WALLS:
+            planner.add_boundary_walls(thickness=WALL_THICKNESS)
+            print("Sinir duvarlari eklendi\n")
+        
+        # Gorevler ekle
+        print("Gorevler ekleniyor...\n")
+        task_manager.create_goto_task(-3.5, 2.7, priority=0)
+        task_manager.create_goto_task(-7.0, 0.0, priority=3)
+        task_manager.create_goto_task(2.0, -4.0, priority=2)
+        task_manager.create_goto_task(2.4, 4.7, priority=1)
+        
+        print(task_manager.get_status_summary())
+        print("\nGorev sistemi baslatildi. GUI uzerinden kontrol edebilirsiniz.\n")
+        
+        state['started'] = True
+        state['iteration'] = 0
+    
+    def on_pause(is_paused):
+        """Simulasyonu duraklat/devam ettir"""
+        if is_paused:
+            try:
+                sim.pauseSimulation()
+                print("\n--- Simulasyon duraklatildi ---")
+            except Exception as e:
+                print(f"Duraklat hatasi: {e}")
+        else:
+            try:
+                sim.startSimulation()
+                print("\n--- Simulasyon devam ediyor ---")
+            except Exception as e:
+                print(f"Devam ettir hatasi: {e}")
+    
+    def on_stop():
+        """Simulasyonu durdur ve kapat"""
+        print("\n--- Sistem kapatiliyor ---")
+        
+        # Robotlari durdur
+        try:
+            task_manager.shutdown()
+        except Exception as e:
+            print(f"Robot durdurma hatasi: {e}")
+        
+        # Birkac adim bekle
+        try:
+            for _ in range(10):
+                sim.step()
+                time.sleep(0.01)
+        except Exception as e:
+            print(f"Simulasyon adim hatasi: {e}")
+        
+        # Simulasyonu durdur
+        try:
+            sim.pauseSimulation()
+            print("Simulasyon durduruldu")
+        except Exception as e:
+            print(f"Simulasyon durdurma hatasi: {e}")
+        
+        # Final raporu
+        if state['started']:
+            print("\n" + task_manager.get_status_summary())
+            
+            if task_manager.completed_tasks:
+                print("\nTamamlanan gorevler:")
+                for task in task_manager.completed_tasks:
+                    if task:
+                        duration = task.get_duration()
+                        duration_str = f"({duration:.1f}s)" if duration else ""
+                        print(f"  {task.task_id}: {task.target_position} {duration_str}")
+            
+            if task_manager.failed_tasks:
+                print("\nBasarisiz gorevler:")
+                for task in task_manager.failed_tasks:
+                    if task:
+                        print(f"  {task.task_id}: {task.target_position}")
+    
+    def on_update():
+        """Simulasyon guncelleme dongüsü (her adimda cagirilir)"""
+        if not state['started']:
+            return True
+        
+        try:
+            state['iteration'] += 1
+            
+            # Gorev sistemini guncelle
+            task_manager.update()
+            
+            # Durum raporu
+            if state['iteration'] % DEBUG_INTERVAL == 0:
+                print(f"\n[Iterasyon {state['iteration']}]")
+                for robot in task_manager.robots.values():
+                    pos_x, pos_y = robot.get_2d_position()
+                    status = robot.status.value
+                    task_info = f"Gorev: {robot.current_task.task_id}" if robot.current_task else "Bosta"
+                    print(f"  Robot {robot.robot_id}: Pos({pos_x:.2f}, {pos_y:.2f}) | {status} | {task_info}")
+            
+            # Tum gorevler tamamlandi mi?
+            if (len(task_manager.get_pending_tasks()) == 0 and 
+                all(r.is_available() for r in task_manager.robots.values())):
+                print("\nTum gorevler tamamlandi!")
+                return False  # Simulasyonu durdur
+            
+            # Maksimum iterasyon kontrolu
+            if state['iteration'] >= MAX_ITERATIONS:
+                print(f"\nMaksimum iterasyon sayisina ulasildi ({MAX_ITERATIONS})")
+                return False  # Simulasyonu durdur
+            
+            sim.step()
+            return True  # Devam et
+            
+        except Exception as e:
+            print(f"\nHata: {e}")
+            import traceback
+            traceback.print_exc()
+            return False  # Hata olursa durdur
+    
+    # GUI Harita Goerselleştirme Penceresini Baslat
+    print("GUI harita goerselleştirme baslatiliyor...")
+    visualizer = init_visualizer(GRID_SIZE_X, GRID_SIZE_Y, 
+                   initial_width=GUI_WINDOW_WIDTH, 
+                   initial_height=GUI_WINDOW_HEIGHT,
+                   position_x=GUI_WINDOW_POS_X, 
+                   position_y=GUI_WINDOW_POS_Y)
+    print("GUI penceresi acildi\n")
+    
+    # Callback'leri ayarla
+    visualizer.set_callbacks(
+        start_callback=on_start,
+        pause_callback=on_pause,
+        stop_callback=on_stop,
+        update_callback=on_update
+    )
+    
+    print("="*60)
+    print("Simulasyon hazir!")
+    print("Baslatmak icin GUI uzerindeki 'Simulasyonu Baslat' butonuna basin")
+    print("="*60)
+    print()
+    
+    # GUI event loop'una kontrolu ver (blocking)
+    run_gui_loop()
+

@@ -1,0 +1,11 @@
+# CoppeliaSim Çoklu Robot Sistemi - Bağımlılıklar
+# Multi-Robot System for CoppeliaSim - Dependencies
+
+# CoppeliaSim ZMQ Remote API
+coppeliasim-zmqremoteapi-client>=2.0
+
+# GUI Harita Görselleştirme
+PyQt5>=5.15.0
+
+# Not: Python 3.8+ gereklidir
+

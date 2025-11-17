@@ -1,0 +1,554 @@
+"""
+Harita Görselleştirme Modülü - PyQt5 GUI
+Map Visualization Module - PyQt5 GUI
+"""
+
+import sys
+from PyQt5.QtWidgets import QApplication, QMainWindow, QWidget, QVBoxLayout, QHBoxLayout, QLabel, QPushButton
+from PyQt5.QtGui import QPainter, QColor, QPen, QBrush, QFont
+from PyQt5.QtCore import Qt, QRectF, QTimer
+from typing import List, Tuple, Optional, Dict, Callable
+import threading
+
+
+class MapCanvas(QWidget):
+    """Harita çizim widget'ı"""
+    
+    def __init__(self, grid_size_x: int, grid_size_y: int):
+        super().__init__()
+        self.grid_size_x = grid_size_x
+        self.grid_size_y = grid_size_y
+        
+        # Harita verileri
+        self.obstacle_map = {}
+        self.start_grid = None
+        self.goal_grid = None
+        self.alt_goal_grid = None
+        self.path_grids = set()
+        self.robot_id = "Robot"
+        self.status_text = ""
+        
+        # Görsel ayarlar - dinamik olarak hesaplanacak
+        self.cell_size = 8  # Başlangıç değeri
+        
+        # Minimum boyut ayarla (çok küçülmesin)
+        self.setMinimumSize(400, 400)
+        
+        # Renkler
+        self.color_empty = QColor(240, 240, 240)      # Açık gri - boş alan
+        self.color_obstacle = QColor(60, 60, 60)      # Koyu gri - engel
+        self.color_path = QColor(100, 200, 255)       # Açık mavi - yol
+        self.color_robot = QColor(255, 100, 100)      # Kırmızı - robot
+        self.color_goal = QColor(100, 255, 100)       # Yeşil - hedef
+        self.color_alt_goal = QColor(255, 165, 0)     # Turuncu - alternatif hedef
+        self.color_grid = QColor(200, 200, 200)       # Grid çizgileri
+        
+    def update_map(self, obstacle_map: Dict, start_grid: Tuple = None, 
+                   goal_grid: Tuple = None, path_grids: set = None,
+                   robot_id: str = "Robot", status_text: str = "",
+                   alt_goal_grid: Tuple = None):
+        """Harita verilerini güncelle"""
+        self.obstacle_map = obstacle_map
+        self.start_grid = start_grid
+        self.goal_grid = goal_grid
+        self.alt_goal_grid = alt_goal_grid
+        self.path_grids = path_grids if path_grids else set()
+        self.robot_id = robot_id
+        self.status_text = status_text
+        self.update()  # Yeniden çiz
+    
+    def paintEvent(self, event):
+        """Haritayı çiz"""
+        painter = QPainter(self)
+        painter.setRenderHint(QPainter.Antialiasing)
+        
+        # Başlık
+        painter.setPen(QPen(Qt.black, 2))
+        painter.setFont(QFont('Arial', 12, QFont.Bold))
+        painter.drawText(10, 25, f"🗺️ Harita Görüntüleme - {self.robot_id}")
+        
+        # Durum metni
+        if self.status_text:
+            painter.setFont(QFont('Arial', 10))
+            painter.drawText(10, 45, self.status_text)
+        
+        # Harita başlangıç pozisyonu
+        offset_x = 50
+        offset_y = 70
+        
+        # Pencere boyutuna göre cell_size'ı hesapla
+        available_width = self.width() - offset_x - 50
+        available_height = self.height() - offset_y - 100
+        
+        cell_size_x = available_width / self.grid_size_x
+        cell_size_y = available_height / self.grid_size_y
+        self.cell_size = min(cell_size_x, cell_size_y, 20)  # Maksimum 20 piksel
+        
+        if self.cell_size < 1:
+            self.cell_size = 1  # Minimum 1 piksel
+        
+        # Grid hücreleri çiz
+        for y in range(self.grid_size_y):
+            for x in range(self.grid_size_x):
+                grid_coord = (x, y)
+                
+                # Hücre pozisyonu (Y ekseni ters - yukarıdan aşağıya)
+                display_y = self.grid_size_y - 1 - y
+                rect_x = offset_x + x * self.cell_size
+                rect_y = offset_y + display_y * self.cell_size
+                rect = QRectF(rect_x, rect_y, self.cell_size, self.cell_size)
+                
+                # Öncelik sırası: Robot > Alternatif Hedef > Hedef > Yol > Engel > Boş
+                if grid_coord == self.start_grid:
+                    painter.setBrush(QBrush(self.color_robot))
+                    painter.setPen(QPen(Qt.darkRed, 1))
+                elif grid_coord == self.alt_goal_grid:
+                    painter.setBrush(QBrush(self.color_alt_goal))
+                    painter.setPen(QPen(QColor(200, 100, 0), 2))
+                elif grid_coord == self.goal_grid:
+                    painter.setBrush(QBrush(self.color_goal))
+                    painter.setPen(QPen(Qt.darkGreen, 1))
+                elif grid_coord in self.path_grids:
+                    painter.setBrush(QBrush(self.color_path))
+                    painter.setPen(QPen(Qt.blue, 0.5))
+                elif self.obstacle_map.get(grid_coord, False):
+                    painter.setBrush(QBrush(self.color_obstacle))
+                    painter.setPen(QPen(Qt.black, 0.5))
+                else:
+                    painter.setBrush(QBrush(self.color_empty))
+                    painter.setPen(QPen(self.color_grid, 0.3))
+                
+                painter.drawRect(rect)
+        
+        # Çerçeve
+        painter.setPen(QPen(Qt.black, 2))
+        painter.setBrush(Qt.NoBrush)
+        border_rect = QRectF(
+            offset_x, offset_y,
+            self.grid_size_x * self.cell_size,
+            self.grid_size_y * self.cell_size
+        )
+        painter.drawRect(border_rect)
+        
+        # Legend (Gösterge) - float değerleri int'e çevir
+        legend_y = int(offset_y + self.grid_size_y * self.cell_size + 20)
+        painter.setFont(QFont('Arial', 9))
+        
+        # Robot
+        painter.setBrush(QBrush(self.color_robot))
+        painter.setPen(QPen(Qt.black, 1))
+        painter.drawRect(int(offset_x), legend_y, 15, 15)
+        painter.drawText(int(offset_x + 20), legend_y + 12, "Robot")
+        
+        # Hedef
+        painter.setBrush(QBrush(self.color_goal))
+        painter.drawRect(int(offset_x + 100), legend_y, 15, 15)
+        painter.drawText(int(offset_x + 120), legend_y + 12, "Hedef")
+        
+        # Alternatif Hedef
+        painter.setBrush(QBrush(self.color_alt_goal))
+        painter.drawRect(int(offset_x + 180), legend_y, 15, 15)
+        painter.drawText(int(offset_x + 200), legend_y + 12, "Alt. Hedef")
+        
+        # Yol
+        painter.setBrush(QBrush(self.color_path))
+        painter.drawRect(int(offset_x + 290), legend_y, 15, 15)
+        painter.drawText(int(offset_x + 310), legend_y + 12, "Yol")
+        
+        # Engel
+        painter.setBrush(QBrush(self.color_obstacle))
+        painter.drawRect(int(offset_x + 360), legend_y, 15, 15)
+        painter.drawText(int(offset_x + 380), legend_y + 12, "Engel")
+        
+        # İstatistikler
+        stats_y = legend_y + 30
+        painter.setPen(QPen(Qt.black, 1))
+        
+        obstacle_count = sum(1 for v in self.obstacle_map.values() if v)
+        painter.drawText(int(offset_x), stats_y, f"Toplam Engel: {obstacle_count} hücre")
+        
+        if self.path_grids:
+            painter.drawText(int(offset_x + 200), stats_y, f"Yol Uzunluğu: {len(self.path_grids)} waypoint")
+
+
+class MapVisualizer(QMainWindow):
+    """Ana harita görselleştirme penceresi"""
+    
+    _instance = None
+    _lock = threading.Lock()
+    
+    def __init__(self, grid_size_x: int, grid_size_y: int, 
+                 initial_width: int = None, initial_height: int = None,
+                 position_x: int = 0, position_y: int = 50):
+        super().__init__()
+        
+        self.grid_size_x = grid_size_x
+        self.grid_size_y = grid_size_y
+        
+        # Simülasyon durumu
+        self.is_running = False
+        self.is_paused = False
+        self.simulation_timer = None
+        
+        # Callback fonksiyonları
+        self.start_callback = None
+        self.pause_callback = None
+        self.stop_callback = None
+        self.update_callback = None
+        
+        self.setWindowTitle("CoppeliaSim - Harita Görselleştirme")
+        
+        # Ana widget
+        central_widget = QWidget()
+        self.setCentralWidget(central_widget)
+        
+        # Layout
+        layout = QVBoxLayout()
+        central_widget.setLayout(layout)
+        
+        # Harita canvas
+        self.canvas = MapCanvas(grid_size_x, grid_size_y)
+        layout.addWidget(self.canvas)
+        
+        # Butonlar için horizontal layout
+        button_layout = QHBoxLayout()
+        
+        # Başlatma butonu
+        self.start_button = QPushButton("Simulasyonu Baslat")
+        self.start_button.setFixedHeight(40)
+        self.start_button.setStyleSheet("""
+            QPushButton {
+                background-color: #4CAF50;
+                color: white;
+                font-size: 14px;
+                font-weight: bold;
+                border: none;
+                border-radius: 5px;
+            }
+            QPushButton:hover {
+                background-color: #45a049;
+            }
+            QPushButton:disabled {
+                background-color: #cccccc;
+                color: #666666;
+            }
+        """)
+        self.start_button.clicked.connect(self.on_start_clicked)
+        button_layout.addWidget(self.start_button)
+        
+        # Duraklat/Devam butonu
+        self.pause_button = QPushButton("Duraklat")
+        self.pause_button.setFixedHeight(40)
+        self.pause_button.setStyleSheet("""
+            QPushButton {
+                background-color: #FF9800;
+                color: white;
+                font-size: 14px;
+                font-weight: bold;
+                border: none;
+                border-radius: 5px;
+            }
+            QPushButton:hover {
+                background-color: #e68900;
+            }
+            QPushButton:disabled {
+                background-color: #cccccc;
+                color: #666666;
+            }
+        """)
+        self.pause_button.clicked.connect(self.on_pause_clicked)
+        self.pause_button.setEnabled(False)
+        button_layout.addWidget(self.pause_button)
+        
+        # Kapatma butonu
+        self.stop_button = QPushButton("Durdur ve Kapat")
+        self.stop_button.setFixedHeight(40)
+        self.stop_button.setStyleSheet("""
+            QPushButton {
+                background-color: #f44336;
+                color: white;
+                font-size: 14px;
+                font-weight: bold;
+                border: none;
+                border-radius: 5px;
+            }
+            QPushButton:hover {
+                background-color: #da190b;
+            }
+            QPushButton:disabled {
+                background-color: #cccccc;
+                color: #666666;
+            }
+        """)
+        self.stop_button.clicked.connect(self.on_stop_clicked)
+        self.stop_button.setEnabled(False)
+        button_layout.addWidget(self.stop_button)
+        
+        layout.addLayout(button_layout)
+        
+        # Başlangıç pencere boyutu
+        if initial_width is None:
+            initial_width = min(900, grid_size_x * 8 + 120)
+        if initial_height is None:
+            initial_height = min(900, grid_size_y * 8 + 250)  # Butonlar için ekstra yükseklik
+        
+        self.resize(initial_width, initial_height)
+        
+        # Pencereyi belirtilen konuma yerleştir
+        self.move(position_x, position_y)
+        
+    @classmethod
+    def get_instance(cls, grid_size_x: int = 75, grid_size_y: int = 75,
+                    initial_width: int = None, initial_height: int = None,
+                    position_x: int = 0, position_y: int = 50):
+        """Singleton pattern - tek bir pencere instance'ı"""
+        if cls._instance is None:
+            with cls._lock:
+                if cls._instance is None:
+                    cls._instance = cls(grid_size_x, grid_size_y, 
+                                      initial_width, initial_height,
+                                      position_x, position_y)
+        return cls._instance
+    
+    def set_callbacks(self, start_callback: Callable = None, 
+                     pause_callback: Callable = None,
+                     stop_callback: Callable = None,
+                     update_callback: Callable = None):
+        """Simülasyon kontrol callback'lerini ayarla"""
+        self.start_callback = start_callback
+        self.pause_callback = pause_callback
+        self.stop_callback = stop_callback
+        self.update_callback = update_callback
+    
+    def on_start_clicked(self):
+        """Başlatma butonu tıklandığında"""
+        if not self.is_running:
+            self.is_running = True
+            self.is_paused = False
+            
+            # Buton durumlarını güncelle
+            self.start_button.setEnabled(False)
+            self.pause_button.setEnabled(True)
+            self.stop_button.setEnabled(True)
+            
+            # Başlatma callback'ini çağır
+            if self.start_callback:
+                self.start_callback()
+            
+            # Simülasyon döngüsünü başlat
+            if self.update_callback:
+                self.simulation_timer = QTimer()
+                self.simulation_timer.timeout.connect(self.simulation_step)
+                self.simulation_timer.start(20)  # 20ms = 50Hz
+    
+    def on_pause_clicked(self):
+        """Duraklat/Devam butonu tıklandığında"""
+        if self.is_running:
+            self.is_paused = not self.is_paused
+            
+            if self.is_paused:
+                self.pause_button.setText("Devam Ettir")
+                self.pause_button.setStyleSheet("""
+                    QPushButton {
+                        background-color: #2196F3;
+                        color: white;
+                        font-size: 14px;
+                        font-weight: bold;
+                        border: none;
+                        border-radius: 5px;
+                    }
+                    QPushButton:hover {
+                        background-color: #0b7dda;
+                    }
+                """)
+                if self.simulation_timer:
+                    self.simulation_timer.stop()
+            else:
+                self.pause_button.setText("Duraklat")
+                self.pause_button.setStyleSheet("""
+                    QPushButton {
+                        background-color: #FF9800;
+                        color: white;
+                        font-size: 14px;
+                        font-weight: bold;
+                        border: none;
+                        border-radius: 5px;
+                    }
+                    QPushButton:hover {
+                        background-color: #e68900;
+                    }
+                """)
+                if self.simulation_timer:
+                    self.simulation_timer.start(20)
+            
+            # Pause callback'ini çağır
+            if self.pause_callback:
+                self.pause_callback(self.is_paused)
+    
+    def on_stop_clicked(self):
+        """Durdur ve Kapat butonu tıklandığında"""
+        if self.is_running:
+            self.is_running = False
+            self.is_paused = False
+            
+            # Timer'ı durdur
+            if self.simulation_timer:
+                self.simulation_timer.stop()
+                self.simulation_timer = None
+            
+            # Stop callback'ini çağır
+            if self.stop_callback:
+                self.stop_callback()
+            
+            # Pencereyi kapat
+            self.close()
+    
+    def simulation_step(self):
+        """Simülasyon adımı (timer callback)"""
+        if self.is_running and not self.is_paused:
+            if self.update_callback:
+                # False dönerse simülasyon tamamlandı
+                should_continue = self.update_callback()
+                if not should_continue:
+                    self.on_stop_clicked()
+    
+    def update_map(self, obstacle_map: Dict, start_grid: Tuple = None,
+                   goal_grid: Tuple = None, path_grids: set = None,
+                   robot_id: str = "Robot", status_text: str = "",
+                   alt_goal_grid: Tuple = None):
+        """Haritayı güncelle"""
+        self.canvas.update_map(obstacle_map, start_grid, goal_grid, 
+                              path_grids, robot_id, status_text, alt_goal_grid)
+        
+    def closeEvent(self, event):
+        """Pencere kapatıldığında"""
+        # Timer'ı durdur
+        if self.simulation_timer:
+            self.simulation_timer.stop()
+            self.simulation_timer = None
+        
+        # Stop callback'ini çağır
+        if self.stop_callback and self.is_running:
+            self.stop_callback()
+        
+        MapVisualizer._instance = None
+        event.accept()
+
+
+# Global uygulama referansı
+_qt_app = None
+_visualizer_window = None
+
+
+def init_visualizer(grid_size_x: int = 75, grid_size_y: int = 75,
+                   initial_width: int = None, initial_height: int = None,
+                   position_x: int = 0, position_y: int = 50):
+    """
+    Görselleştirici'yi başlat
+    Not: Ana thread'den çağrılmalı
+    
+    Args:
+        grid_size_x: Grid genişliği (hücre sayısı)
+        grid_size_y: Grid yüksekliği (hücre sayısı)
+        initial_width: Başlangıç pencere genişliği (piksel), None ise otomatik
+        initial_height: Başlangıç pencere yüksekliği (piksel), None ise otomatik
+        position_x: Pencere X pozisyonu (piksel), varsayılan: 0 (en sol)
+        position_y: Pencere Y pozisyonu (piksel), varsayılan: 50 (yukarıdan 50px)
+    """
+    global _qt_app, _visualizer_window
+    
+    if _qt_app is None:
+        # QApplication zaten varsa kullan
+        _qt_app = QApplication.instance()
+        if _qt_app is None:
+            _qt_app = QApplication(sys.argv)
+    
+    if _visualizer_window is None:
+        _visualizer_window = MapVisualizer.get_instance(grid_size_x, grid_size_y,
+                                                       initial_width, initial_height,
+                                                       position_x, position_y)
+        _visualizer_window.show()
+    
+    return _visualizer_window
+
+
+def get_visualizer():
+    """Mevcut görselleştirici penceresini al"""
+    global _visualizer_window
+    return _visualizer_window
+
+
+def run_gui_loop():
+    """GUI event loop'unu başlat (blocking)"""
+    global _qt_app
+    if _qt_app is not None:
+        sys.exit(_qt_app.exec_())
+
+
+def update_map_display(obstacle_map: Dict, start_grid: Tuple = None,
+                       goal_grid: Tuple = None, path_grids: set = None,
+                       robot_id: str = "Robot", status_text: str = "",
+                       alt_goal_grid: Tuple = None):
+    """
+    Harita görünümünü güncelle
+    
+    Args:
+        obstacle_map: Engel haritası {(x,y): bool}
+        start_grid: Robot grid pozisyonu (x, y)
+        goal_grid: Hedef grid pozisyonu (x, y)
+        path_grids: Yol grid pozisyonları set{(x,y), ...}
+        robot_id: Robot ID'si
+        status_text: Durum mesajı
+        alt_goal_grid: Alternatif hedef grid pozisyonu (x, y) - turuncu
+    """
+    global _visualizer_window
+    
+    if _visualizer_window is not None:
+        _visualizer_window.update_map(
+            obstacle_map, start_grid, goal_grid, 
+            path_grids, robot_id, status_text, alt_goal_grid
+        )
+        
+        # Qt event loop'u işle
+        if _qt_app is not None:
+            _qt_app.processEvents()
+
+
+def show_visualizer():
+    """Görselleştirici penceresini göster"""
+    global _visualizer_window
+    if _visualizer_window is not None:
+        _visualizer_window.show()
+
+
+def close_visualizer():
+    """Görselleştirici penceresini kapat"""
+    global _visualizer_window, _qt_app
+    if _visualizer_window is not None:
+        _visualizer_window.close()
+        _visualizer_window = None
+
+
+# Bağımsız test
+if __name__ == "__main__":
+    app = QApplication(sys.argv)
+    
+    # Test verisi
+    test_obstacle_map = {}
+    for i in range(30, 40):
+        for j in range(30, 40):
+            test_obstacle_map[(i, j)] = True
+    
+    window = MapVisualizer(75, 75)
+    window.update_map(
+        test_obstacle_map,
+        start_grid=(10, 10),
+        goal_grid=(60, 60),
+        path_grids={(i, i) for i in range(10, 61)},
+        robot_id="Test Robot",
+        status_text="Test Durumu - Yol Planlandı"
+    )
+    window.show()
+    
+    sys.exit(app.exec_())
+

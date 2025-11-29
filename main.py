@@ -16,6 +16,7 @@ from task import Task
 from robot import Robot
 from task_manager import TaskManager
 from utils import scan_simulation_objects
+import time
 
 # GUI Harita görselleştirme
 try:
@@ -169,8 +170,92 @@ if __name__ == "__main__":
             # Gorev sistemini guncelle
             task_manager.update()
             
-            # Durum raporu
-            if state['iteration'] % DEBUG_INTERVAL == 0:
+            # Debug modu: Her iterasyonda özet göster
+            if DEBUG_MODE:
+                print("\n" + "="*70)
+                print(f"🔍 DEBUG MODU - İterasyon {state['iteration']}")
+                print("="*70)
+                
+                # Robot durumları
+                print("\n📊 ROBOT DURUMLARI:")
+                for robot in task_manager.robots.values():
+                    pos_x, pos_y = robot.get_2d_position()
+                    status = robot.status.value
+                    task_info = f"Gorev: {robot.current_task.task_id}" if robot.current_task else "Bosta"
+                    print(f"  🤖 Robot {robot.robot_id}:")
+                    print(f"     Pozisyon: ({pos_x:.2f}, {pos_y:.2f})")
+                    print(f"     Durum: {status}")
+                    print(f"     {task_info}")
+                
+                # Engel istatistikleri
+                print("\n📦 ENGEL İSTATİSTİKLERİ:")
+                debug_stats = planner.debug_stats
+                print(f"  ➕ Toplam Eklenen: {debug_stats['obstacles_added']} hücre")
+                print(f"  ➖ Toplam Kaldırılan: {debug_stats['obstacles_removed']} hücre")
+                print(f"  📊 Toplam Engel: {sum(1 for v in planner.obstacle_map.values() if v)} hücre")
+                
+                if debug_stats['last_added']:
+                    last = debug_stats['last_added']
+                    print(f"\n  ➕ Son Eklenen:")
+                    print(f"     Konum: ({last.get('x', 0):.2f}, {last.get('y', 0):.2f})")
+                    print(f"     Grid: ({last.get('grid_x', 0)}, {last.get('grid_y', 0)})")
+                    print(f"     Kaynak: {last.get('source', 'N/A')}")
+                    print(f"     Zaman: {last.get('time', 'N/A')}")
+                
+                if debug_stats['last_removed']:
+                    last = debug_stats['last_removed']
+                    print(f"\n  ➖ Son Kaldırılan:")
+                    print(f"     Konum: ({last.get('x', 0):.2f}, {last.get('y', 0):.2f})")
+                    print(f"     Grid: ({last.get('grid_x', 0)}, {last.get('grid_y', 0)})")
+                    print(f"     Kaynak: {last.get('source', 'N/A')}")
+                    print(f"     Zaman: {last.get('time', 'N/A')}")
+                
+                # Görev durumu
+                print("\n📋 GÖREV DURUMU:")
+                pending = task_manager.get_pending_tasks()
+                print(f"  Bekleyen: {len(pending)}")
+                print(f"  Tamamlanan: {len(task_manager.completed_tasks)}")
+                print(f"  Başarısız: {len(task_manager.failed_tasks)}")
+                
+                print("\n" + "="*70)
+                
+                # Debug bilgilerini planner'a ekle (GUI için)
+                if hasattr(planner, 'debug_stats'):
+                    planner.debug_stats['iteration'] = state['iteration']
+                
+                # Debug modunda her iterasyonda duraklat
+                if DEBUG_PAUSE_ON_ITERATION:
+                    print("⏸️  Simülasyon duraklatıldı (Debug modu)")
+                    print("   Devam etmek için GUI'deki 'Devam Ettir' butonuna basın")
+                    # Simülasyonu duraklat
+                    try:
+                        sim.pauseSimulation()
+                    except:
+                        pass
+                    # GUI'yi güncelle (debug bilgileriyle)
+                    if visualizer:
+                        visualizer.is_paused = True
+                        visualizer.pause_button.setText("Devam Ettir")
+                        visualizer.pause_button.setStyleSheet("""
+                            QPushButton {
+                                background-color: #2196F3;
+                                color: white;
+                                font-size: 14px;
+                                font-weight: bold;
+                                border: none;
+                                border-radius: 5px;
+                            }
+                            QPushButton:hover {
+                                background-color: #0b7dda;
+                            }
+                        """)
+                        # Timer'ı durdur
+                        if visualizer.simulation_timer:
+                            visualizer.simulation_timer.stop()
+                    return True  # Devam et ama duraklatılmış durumda
+            
+            # Normal mod: Sadece belirli aralıklarla rapor
+            elif state['iteration'] % DEBUG_INTERVAL == 0:
                 print(f"\n[Iterasyon {state['iteration']}]")
                 for robot in task_manager.robots.values():
                     pos_x, pos_y = robot.get_2d_position()

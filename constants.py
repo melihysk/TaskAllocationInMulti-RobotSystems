@@ -146,7 +146,7 @@ LIDAR_MIN_DISTANCE = 0.10
 #   - Daha büyük = daha güvenli ama hatalı alarm artabilir
 #   - 0.15 = sadece 1 grid hücresi işaretler (GRID_RESOLUTION=0.2 için)
 #   - Önerilen: GRID_RESOLUTION'un yarısı ile eşit arası
-LIDAR_OBSTACLE_RADIUS = 0.3
+LIDAR_OBSTACLE_RADIUS = 0.1
 
 # SENSOR_SAFETY_DISTANCE: Sensör tabanlı güvenlik mesafesi (metre)
 #   - Robot bu mesafeden daha yakın engel tespit ederse yavaşlar/durur
@@ -287,4 +287,19 @@ GUI_WINDOW_POS_X = 0
 #   - 50 = başlık çubuğu için boşluk bırak
 #   - Önerilen: 30-100 arası
 GUI_WINDOW_POS_Y = 50
+
+# Debug Modu
+# ----------
+# DEBUG_MODE: Debug modu aktif mi?
+#   - True: Her iterasyonda simülasyon duraklatılır ve özet gösterilir
+#   - False: Normal mod, simülasyon sürekli çalışır
+#   - Engel ekleme/kaldırma işlemlerini detaylı incelemek için kullanılır
+#   - Önerilen: Sorun giderme için True, normal kullanım için False
+DEBUG_MODE = True
+
+# DEBUG_PAUSE_ON_ITERATION: Debug modunda her iterasyonda duraklat
+#   - True: Her iterasyonda simülasyon otomatik duraklatılır
+#   - False: Sadece özet gösterilir, simülasyon devam eder
+#   - Önerilen: True (detaylı inceleme için)
+DEBUG_PAUSE_ON_ITERATION = True
 

@@ -4,11 +4,13 @@ Map Visualization Module - PyQt5 GUI
 """
 
 import sys
-from PyQt5.QtWidgets import QApplication, QMainWindow, QWidget, QVBoxLayout, QHBoxLayout, QLabel, QPushButton
+from PyQt5.QtWidgets import (QApplication, QMainWindow, QWidget, QVBoxLayout, 
+                             QHBoxLayout, QLabel, QPushButton, QTextEdit, QSplitter)
 from PyQt5.QtGui import QPainter, QColor, QPen, QBrush, QFont
 from PyQt5.QtCore import Qt, QRectF, QTimer
 from typing import List, Tuple, Optional, Dict, Callable
 import threading
+from datetime import datetime
 
 
 class MapCanvas(QWidget):
@@ -21,12 +23,23 @@ class MapCanvas(QWidget):
         
         # Harita verileri
         self.obstacle_map = {}
+        self.removed_cells = set()  # Kaldırılan hücreler (mor renkte gösterilecek)
         self.start_grid = None
         self.goal_grid = None
         self.alt_goal_grid = None
         self.path_grids = set()
         self.robot_id = "Robot"
         self.status_text = ""
+        
+        # Debug bilgileri
+        self.debug_info = {
+            'obstacles_added': 0,
+            'obstacles_removed': 0,
+            'last_added': None,
+            'last_removed': None,
+            'total_obstacles': 0,
+            'iteration': 0
+        }
         
         # Görsel ayarlar - dinamik olarak hesaplanacak
         self.cell_size = 8  # Başlangıç değeri
@@ -37,6 +50,7 @@ class MapCanvas(QWidget):
         # Renkler
         self.color_empty = QColor(240, 240, 240)      # Açık gri - boş alan
         self.color_obstacle = QColor(60, 60, 60)      # Koyu gri - engel
+        self.color_removed = QColor(128, 0, 128)      # Mor - kaldırılan engel
         self.color_path = QColor(100, 200, 255)       # Açık mavi - yol
         self.color_robot = QColor(255, 100, 100)      # Kırmızı - robot
         self.color_goal = QColor(100, 255, 100)       # Yeşil - hedef
@@ -46,15 +60,23 @@ class MapCanvas(QWidget):
     def update_map(self, obstacle_map: Dict, start_grid: Tuple = None, 
                    goal_grid: Tuple = None, path_grids: set = None,
                    robot_id: str = "Robot", status_text: str = "",
-                   alt_goal_grid: Tuple = None):
+                   alt_goal_grid: Tuple = None, debug_info: Dict = None,
+                   removed_cells: set = None):
         """Harita verilerini güncelle"""
         self.obstacle_map = obstacle_map
+        self.removed_cells = removed_cells if removed_cells else set()
         self.start_grid = start_grid
         self.goal_grid = goal_grid
         self.alt_goal_grid = alt_goal_grid
         self.path_grids = path_grids if path_grids else set()
         self.robot_id = robot_id
         self.status_text = status_text
+        
+        # Debug bilgilerini güncelle
+        if debug_info:
+            self.debug_info.update(debug_info)
+            self.debug_info['total_obstacles'] = sum(1 for v in obstacle_map.values() if v)
+        
         self.update()  # Yeniden çiz
     
     def paintEvent(self, event):
@@ -98,7 +120,7 @@ class MapCanvas(QWidget):
                 rect_y = offset_y + display_y * self.cell_size
                 rect = QRectF(rect_x, rect_y, self.cell_size, self.cell_size)
                 
-                # Öncelik sırası: Robot > Alternatif Hedef > Hedef > Yol > Engel > Boş
+                # Öncelik sırası: Robot > Alternatif Hedef > Hedef > Yol > Kaldırılan Engel (mor) > Engel (siyah) > Boş
                 if grid_coord == self.start_grid:
                     painter.setBrush(QBrush(self.color_robot))
                     painter.setPen(QPen(Qt.darkRed, 1))
@@ -111,6 +133,10 @@ class MapCanvas(QWidget):
                 elif grid_coord in self.path_grids:
                     painter.setBrush(QBrush(self.color_path))
                     painter.setPen(QPen(Qt.blue, 0.5))
+                elif grid_coord in self.removed_cells:
+                    # Kaldırılan engel - mor renk
+                    painter.setBrush(QBrush(self.color_removed))
+                    painter.setPen(QPen(QColor(100, 0, 100), 0.5))
                 elif self.obstacle_map.get(grid_coord, False):
                     painter.setBrush(QBrush(self.color_obstacle))
                     painter.setPen(QPen(Qt.black, 0.5))
@@ -160,6 +186,11 @@ class MapCanvas(QWidget):
         painter.drawRect(int(offset_x + 360), legend_y, 15, 15)
         painter.drawText(int(offset_x + 380), legend_y + 12, "Engel")
         
+        # Kaldırılan Engel (mor)
+        painter.setBrush(QBrush(self.color_removed))
+        painter.drawRect(int(offset_x + 440), legend_y, 15, 15)
+        painter.drawText(int(offset_x + 460), legend_y + 12, "Kaldırılan")
+        
         # İstatistikler
         stats_y = legend_y + 30
         painter.setPen(QPen(Qt.black, 1))
@@ -202,13 +233,46 @@ class MapVisualizer(QMainWindow):
         central_widget = QWidget()
         self.setCentralWidget(central_widget)
         
-        # Layout
-        layout = QVBoxLayout()
-        central_widget.setLayout(layout)
+        # Ana layout
+        main_layout = QVBoxLayout()
+        central_widget.setLayout(main_layout)
+        
+        # Splitter: Harita ve Debug paneli yan yana
+        splitter = QSplitter(Qt.Horizontal)
+        main_layout.addWidget(splitter)
         
         # Harita canvas
         self.canvas = MapCanvas(grid_size_x, grid_size_y)
-        layout.addWidget(self.canvas)
+        splitter.addWidget(self.canvas)
+        
+        # Debug paneli
+        debug_panel = QWidget()
+        debug_layout = QVBoxLayout()
+        debug_panel.setLayout(debug_layout)
+        debug_panel.setMaximumWidth(350)
+        debug_panel.setMinimumWidth(300)
+        
+        # Debug başlık
+        debug_title = QLabel("🔍 Debug Paneli - Engel İşlemleri")
+        debug_title.setFont(QFont('Arial', 12, QFont.Bold))
+        debug_title.setStyleSheet("background-color: #2196F3; color: white; padding: 5px; border-radius: 3px;")
+        debug_layout.addWidget(debug_title)
+        
+        # Debug text area
+        self.debug_text = QTextEdit()
+        self.debug_text.setReadOnly(True)
+        self.debug_text.setFont(QFont('Courier', 9))
+        self.debug_text.setStyleSheet("""
+            QTextEdit {
+                background-color: #f5f5f5;
+                border: 1px solid #ccc;
+                border-radius: 3px;
+            }
+        """)
+        debug_layout.addWidget(self.debug_text)
+        
+        splitter.addWidget(debug_panel)
+        splitter.setSizes([700, 300])  # Harita 700px, Debug 300px
         
         # Butonlar için horizontal layout
         button_layout = QHBoxLayout()
@@ -284,11 +348,11 @@ class MapVisualizer(QMainWindow):
         self.stop_button.setEnabled(False)
         button_layout.addWidget(self.stop_button)
         
-        layout.addLayout(button_layout)
+        main_layout.addLayout(button_layout)
         
-        # Başlangıç pencere boyutu
+        # Başlangıç pencere boyutu (debug paneli için daha geniş)
         if initial_width is None:
-            initial_width = min(900, grid_size_x * 8 + 120)
+            initial_width = min(1200, grid_size_x * 8 + 450)  # Debug paneli için +300px
         if initial_height is None:
             initial_height = min(900, grid_size_y * 8 + 250)  # Butonlar için ekstra yükseklik
         
@@ -415,10 +479,75 @@ class MapVisualizer(QMainWindow):
     def update_map(self, obstacle_map: Dict, start_grid: Tuple = None,
                    goal_grid: Tuple = None, path_grids: set = None,
                    robot_id: str = "Robot", status_text: str = "",
-                   alt_goal_grid: Tuple = None):
+                   alt_goal_grid: Tuple = None, debug_info: Dict = None,
+                   removed_cells: set = None):
         """Haritayı güncelle"""
-        self.canvas.update_map(obstacle_map, start_grid, goal_grid, 
-                              path_grids, robot_id, status_text, alt_goal_grid)
+        try:
+            self.canvas.update_map(obstacle_map, start_grid, goal_grid, 
+                                  path_grids, robot_id, status_text, alt_goal_grid, debug_info, removed_cells)
+            
+            # Debug bilgilerini göster
+            if debug_info:
+                self.update_debug_panel(debug_info)
+        except Exception as e:
+            print(f"⚠ GUI canvas güncelleme hatası: {e}")
+            import traceback
+            traceback.print_exc()
+    
+    def update_debug_panel(self, debug_info: Dict):
+        """Debug panelini güncelle"""
+        text = "═══════════════════════════════════════\n"
+        text += "📊 ENGEL İŞLEM İSTATİSTİKLERİ\n"
+        text += "═══════════════════════════════════════\n\n"
+        
+        text += f"🔄 İterasyon: {debug_info.get('iteration', 0)}\n"
+        text += f"📦 Toplam Engel: {debug_info.get('total_obstacles', 0)} hücre\n\n"
+        
+        text += "═══════════════════════════════════════\n"
+        text += "➕ EKLEME İŞLEMLERİ\n"
+        text += "═══════════════════════════════════════\n"
+        text += f"Toplam Eklenen: {debug_info.get('obstacles_added', 0)}\n"
+        
+        last_added = debug_info.get('last_added')
+        if last_added:
+            text += f"\n📌 Son Eklenen:\n"
+            text += f"   Konum: ({last_added.get('x', 0):.2f}, {last_added.get('y', 0):.2f})\n"
+            text += f"   Grid: ({last_added.get('grid_x', 0)}, {last_added.get('grid_y', 0)})\n"
+            text += f"   Zaman: {last_added.get('time', 'N/A')}\n"
+            text += f"   Kaynak: {last_added.get('source', 'N/A')}\n"
+        else:
+            text += "\n   Henüz engel eklenmedi\n"
+        
+        text += "\n═══════════════════════════════════════\n"
+        text += "➖ KALDIRMA İŞLEMLERİ\n"
+        text += "═══════════════════════════════════════\n"
+        text += f"Toplam Kaldırılan: {debug_info.get('obstacles_removed', 0)}\n"
+        
+        last_removed = debug_info.get('last_removed')
+        if last_removed:
+            text += f"\n📌 Son Kaldırılan:\n"
+            text += f"   Konum: ({last_removed.get('x', 0):.2f}, {last_removed.get('y', 0):.2f})\n"
+            text += f"   Grid: ({last_removed.get('grid_x', 0)}, {last_removed.get('grid_y', 0)})\n"
+            text += f"   Zaman: {last_removed.get('time', 'N/A')}\n"
+            text += f"   Kaynak: {last_removed.get('source', 'N/A')}\n"
+            if 'count' in last_removed:
+                text += f"   Toplu Kaldırma: {last_removed['count']} hücre\n"
+        else:
+            text += "\n   Henüz engel kaldırılmadı\n"
+        
+        # Son işlemler geçmişi
+        history = debug_info.get('history', [])
+        if history:
+            text += "\n═══════════════════════════════════════\n"
+            text += "📜 SON İŞLEMLER (Son 5)\n"
+            text += "═══════════════════════════════════════\n"
+            for i, entry in enumerate(history[-5:], 1):
+                action = "➕ EKLENDİ" if entry.get('action') == 'add' else "➖ KALDIRILDI"
+                text += f"{i}. {action}\n"
+                text += f"   {entry.get('time', 'N/A')}\n"
+                text += f"   {entry.get('info', '')}\n\n"
+        
+        self.debug_text.setPlainText(text)
         
     def closeEvent(self, event):
         """Pencere kapatıldığında"""
@@ -488,7 +617,8 @@ def run_gui_loop():
 def update_map_display(obstacle_map: Dict, start_grid: Tuple = None,
                        goal_grid: Tuple = None, path_grids: set = None,
                        robot_id: str = "Robot", status_text: str = "",
-                       alt_goal_grid: Tuple = None):
+                       alt_goal_grid: Tuple = None, debug_info: Dict = None,
+                       removed_cells: set = None):
     """
     Harita görünümünü güncelle
     
@@ -500,18 +630,27 @@ def update_map_display(obstacle_map: Dict, start_grid: Tuple = None,
         robot_id: Robot ID'si
         status_text: Durum mesajı
         alt_goal_grid: Alternatif hedef grid pozisyonu (x, y) - turuncu
+        debug_info: Debug bilgileri (engel ekleme/kaldırma istatistikleri)
+        removed_cells: Kaldırılan hücreler set{(x,y), ...} - mor renkte gösterilecek
     """
     global _visualizer_window
     
     if _visualizer_window is not None:
-        _visualizer_window.update_map(
-            obstacle_map, start_grid, goal_grid, 
-            path_grids, robot_id, status_text, alt_goal_grid
-        )
-        
-        # Qt event loop'u işle
-        if _qt_app is not None:
-            _qt_app.processEvents()
+        try:
+            _visualizer_window.update_map(
+                obstacle_map, start_grid, goal_grid, 
+                path_grids, robot_id, status_text, alt_goal_grid, debug_info, removed_cells
+            )
+            
+            # Qt event loop'u işle
+            if _qt_app is not None:
+                _qt_app.processEvents()
+        except Exception as e:
+            print(f"⚠ GUI güncelleme hatası (update_map_display): {e}")
+            import traceback
+            traceback.print_exc()
+    else:
+        print("⚠ GUI penceresi bulunamadı (_visualizer_window is None)")
 
 
 def show_visualizer():

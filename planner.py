@@ -29,6 +29,18 @@ class AStarPlanner:
         self.offset_y = offset_y
         self.obstacle_map = defaultdict(bool)
         
+        # Kaldırılan hücreleri takip et (mor renkte göstermek için)
+        self.removed_cells = set()  # {(grid_x, grid_y), ...}
+        
+        # Debug istatistikleri
+        self.debug_stats = {
+            'obstacles_added': 0,
+            'obstacles_removed': 0,
+            'last_added': None,
+            'last_removed': None,
+            'history': []  # Son işlemler geçmişi
+        }
+        
     def world_to_grid(self, x: float, y: float) -> Tuple[int, int]:
         """Dünya koordinatlarını grid koordinatlarına çevir"""
         grid_x = int((x - self.offset_x) / self.resolution)
@@ -49,14 +61,17 @@ class AStarPlanner:
             return False
         return not self.obstacle_map[(grid_x, grid_y)]
     
-    def mark_obstacle(self, x: float, y: float, radius: float = 1):
+    def mark_obstacle(self, x: float, y: float, radius: float = 1, source: str = "unknown"):
         """Engel olarak işaretle (dünya koordinatlarında)"""
         grid_x, grid_y = self.world_to_grid(x, y)
+        cells_marked = 0
         
         # Radius çok küçükse (sensör engelleri için) sadece merkez hücreyi işaretle
         if radius < self.resolution / 2:
             if 0 <= grid_x < self.grid_size_x and 0 <= grid_y < self.grid_size_y:
-                self.obstacle_map[(grid_x, grid_y)] = True
+                if not self.obstacle_map[(grid_x, grid_y)]:  # Sadece yeni eklenenleri say
+                    self.obstacle_map[(grid_x, grid_y)] = True
+                    cells_marked = 1
         else:
             # Büyük engeller için radius kadar genişlet
             cells = int(radius / self.resolution) + 1
@@ -64,7 +79,30 @@ class AStarPlanner:
                 for dy in range(-cells, cells + 1):
                     gx, gy = grid_x + dx, grid_y + dy
                     if 0 <= gx < self.grid_size_x and 0 <= gy < self.grid_size_y:
-                        self.obstacle_map[(gx, gy)] = True
+                        if not self.obstacle_map[(gx, gy)]:  # Sadece yeni eklenenleri say
+                            self.obstacle_map[(gx, gy)] = True
+                            cells_marked += 1
+        
+        # Debug bilgisi güncelle
+        if cells_marked > 0:
+            from datetime import datetime
+            self.debug_stats['obstacles_added'] += cells_marked
+            self.debug_stats['last_added'] = {
+                'x': x, 'y': y,
+                'grid_x': grid_x, 'grid_y': grid_y,
+                'radius': radius,
+                'cells_marked': cells_marked,
+                'source': source,
+                'time': datetime.now().strftime("%H:%M:%S.%f")[:-3]
+            }
+            self.debug_stats['history'].append({
+                'action': 'add',
+                'time': datetime.now().strftime("%H:%M:%S.%f")[:-3],
+                'info': f"({x:.2f}, {y:.2f}) - {cells_marked} hücre - {source}"
+            })
+            # Geçmişi sınırla (son 20 işlem)
+            if len(self.debug_stats['history']) > 20:
+                self.debug_stats['history'].pop(0)
     
     def add_boundary_walls(self, thickness: int = 2):
         """Grid sınırlarına duvar ekle"""
@@ -80,7 +118,150 @@ class AStarPlanner:
     
     def add_dynamic_obstacle(self, x: float, y: float, radius: float = 0.3):
         """Dinamik olarak engel ekle (sensörlerden gelen veriler için)"""
-        self.mark_obstacle(x, y, radius)
+        self.mark_obstacle(x, y, radius, source="LIDAR")
+    
+    def remove_obstacle(self, grid_x: int, grid_y: int, source: str = "unknown"):
+        """Grid hücresindeki engeli kaldır"""
+        if 0 <= grid_x < self.grid_size_x and 0 <= grid_y < self.grid_size_y:
+            if self.obstacle_map[(grid_x, grid_y)]:  # Sadece gerçekten engel varsa say
+                self.obstacle_map[(grid_x, grid_y)] = False
+                
+                # Kaldırılan hücreyi set'e ekle (mor renkte göstermek için)
+                self.removed_cells.add((grid_x, grid_y))
+                
+                # Debug bilgisi güncelle
+                from datetime import datetime
+                world_x, world_y = self.grid_to_world(grid_x, grid_y)
+                self.debug_stats['obstacles_removed'] += 1
+                self.debug_stats['last_removed'] = {
+                    'x': world_x, 'y': world_y,
+                    'grid_x': grid_x, 'grid_y': grid_y,
+                    'source': source,
+                    'time': datetime.now().strftime("%H:%M:%S.%f")[:-3]
+                }
+                self.debug_stats['history'].append({
+                    'action': 'remove',
+                    'time': datetime.now().strftime("%H:%M:%S.%f")[:-3],
+                    'info': f"({world_x:.2f}, {world_y:.2f}) - Grid({grid_x}, {grid_y}) - {source}"
+                })
+                # Geçmişi sınırla (son 20 işlem)
+                if len(self.debug_stats['history']) > 20:
+                    self.debug_stats['history'].pop(0)
+    
+    def check_and_remove_obstacles_in_range(self, robot_x: float, robot_y: float, 
+                                            robot_orientation: float,
+                                            lidar_points: List[Tuple[float, float]], 
+                                            max_range: float, 
+                                            lidar_horizontal_angle: float,
+                                            obstacle_radius: float = 0.3) -> int:
+        """
+        LIDAR menzilindeki engelleri kontrol et ve LIDAR ile tespit edilmeyenleri sil
+        YAKLAŞIM 2: Her engel hücresini en yakın LIDAR noktasıyla eşleştir
+        Mesafe obstacle_radius içindeyse engel korunur, değilse kaldırılır
+        
+        Args:
+            robot_x, robot_y: Robot pozisyonu (dünya koordinatları)
+            robot_orientation: Robot yönü (radyan, z ekseni etrafında)
+            lidar_points: LIDAR ile tespit edilen noktalar [(x, y, z), ...]
+            max_range: LIDAR maksimum menzili (metre)
+            lidar_horizontal_angle: LIDAR görüş açısı (derece)
+            obstacle_radius: Engel yarıçapı (metre) - LIDAR_OBSTACLE_RADIUS ile aynı olmalı
+        
+        Returns:
+            Silinen engel sayısı
+        """
+
+        obstacle_radius *= 2
+        
+        removed_count = 0
+        
+        # LIDAR menzilindeki tüm grid hücrelerini bul
+        # Robot merkezinden max_range yarıçapında bir daire içindeki hücreler
+        cells_in_range = int(max_range / self.resolution) + 1
+        
+        robot_grid_x, robot_grid_y = self.world_to_grid(robot_x, robot_y)
+        
+        # LIDAR noktalarını 2D'ye çevir (sadece x, y)
+        lidar_2d_points = [(p[0], p[1]) for p in lidar_points]
+        
+        # LIDAR görüş açısını radyana çevir
+        lidar_angle_rad = math.radians(lidar_horizontal_angle)
+        half_angle = lidar_angle_rad / 2
+        
+        # Robot merkezinden max_range içindeki tüm grid hücrelerini kontrol et
+        for dx in range(-cells_in_range, cells_in_range + 1):
+            for dy in range(-cells_in_range, cells_in_range + 1):
+                grid_x = robot_grid_x + dx
+                grid_y = robot_grid_y + dy
+                
+                # Grid sınırları içinde mi?
+                if not (0 <= grid_x < self.grid_size_x and 0 <= grid_y < self.grid_size_y):
+                    continue
+                
+                # Bu hücrede engel var mı?
+                if not self.obstacle_map[(grid_x, grid_y)]:
+                    continue
+                
+                # Bu hücrenin dünya koordinatlarını al
+                world_x, world_y = self.grid_to_world(grid_x, grid_y)
+                
+                # Robot ile bu hücre arasındaki mesafe
+                distance_to_robot = math.sqrt((world_x - robot_x)**2 + (world_y - robot_y)**2)
+                
+                # LIDAR menzili içinde mi?
+                if distance_to_robot > max_range:
+                    continue
+                
+                # Bu hücre robotun LIDAR görüş açısı içinde mi?
+                # Robot yönünden hücreye olan açıyı hesapla
+                angle_to_cell = math.atan2(world_y - robot_y, world_x - robot_x)
+                angle_diff = angle_to_cell - robot_orientation
+                
+                # Açı farkını -π ile π arasına normalize et
+                while angle_diff > math.pi:
+                    angle_diff -= 2 * math.pi
+                while angle_diff < -math.pi:
+                    angle_diff += 2 * math.pi
+                
+                # LIDAR görüş açısı dışında mı?
+                if abs(angle_diff) > half_angle:
+                    continue  # Bu hücre LIDAR'ın görüş açısı dışında, kontrol etme
+                
+                # YAKLAŞIM 2: Bu hücreyi en yakın LIDAR noktasıyla eşleştir
+                # ÖNEMLİ: Hücre merkezinden değil, hücrenin LIDAR noktasına en yakın noktasından mesafe hesapla
+                # Çünkü engel eklerken hücrenin herhangi bir kısmı radius içindeyse işaretleniyor
+                
+                # Hücrenin sınırlarını hesapla (dünya koordinatlarında)
+                cell_half_size = self.resolution / 2
+                cell_min_x = world_x - cell_half_size
+                cell_max_x = world_x + cell_half_size
+                cell_min_y = world_y - cell_half_size
+                cell_max_y = world_y + cell_half_size
+                
+                # En yakın LIDAR noktasını bul ve hücreye olan minimum mesafeyi hesapla
+                min_distance_to_lidar = float('inf')
+                for lidar_x, lidar_y in lidar_2d_points:
+                    # Hücrenin LIDAR noktasına en yakın noktasını bul
+                    # (hücre içindeyse 0, değilse hücre sınırına olan mesafe)
+                    closest_x = max(cell_min_x, min(lidar_x, cell_max_x))
+                    closest_y = max(cell_min_y, min(lidar_y, cell_max_y))
+                    
+                    # LIDAR noktasından hücreye en yakın noktaya mesafe
+                    distance_to_lidar = math.sqrt((lidar_x - closest_x)**2 + (lidar_y - closest_y)**2)
+                    
+                    if distance_to_lidar < min_distance_to_lidar:
+                        min_distance_to_lidar = distance_to_lidar
+                
+                # Eğer en yakın LIDAR noktası obstacle_radius dışındaysa, engeli sil
+                # (Engel eklerken obstacle_radius içindeki hücreler işaretleniyor,
+                #  kaldırırken de aynı radius içinde LIDAR noktası yoksa kaldırılmalı)
+                # NOT: Hücrenin en yakın noktasından mesafe hesaplandığı için, 
+                #      eğer hücrenin herhangi bir kısmı radius içindeyse korunur
+                if min_distance_to_lidar > obstacle_radius:
+                    self.remove_obstacle(grid_x, grid_y, source="LIDAR_cleanup")
+                    removed_count += 1
+        
+        return removed_count
     
     def find_nearest_reachable_point(self, start_x: float, start_y: float, 
                                      goal_x: float, goal_y: float) -> Optional[Tuple[float, float]]:
@@ -132,7 +313,8 @@ class AStarPlanner:
                   goal_x: float = None, goal_y: float = None,
                   path: List[Tuple[float, float]] = None,
                   robot_id: str = "Robot",
-                  alt_goal_x: float = None, alt_goal_y: float = None):
+                  alt_goal_x: float = None, alt_goal_y: float = None,
+                  iteration: int = 0):
         """
         Haritayı GUI penceresinde göster (PyQt5)
         
@@ -142,6 +324,7 @@ class AStarPlanner:
             path: Planlanan yol (waypoint listesi)
             robot_id: Robot ID'si (başlık için)
             alt_goal_x, alt_goal_y: Alternatif hedef pozisyon (turuncu)
+            iteration: İterasyon sayısı (debug için)
         """
         # Grid koordinatlarına çevir
         start_grid = None
@@ -184,7 +367,21 @@ class AStarPlanner:
         status_parts.append(f"Engel: {obstacle_count}")
         status_text = " | ".join(status_parts)
         
-        # GUI'ye gönder
+        # Debug bilgilerini hazırla
+        debug_info = {
+            'obstacles_added': self.debug_stats['obstacles_added'],
+            'obstacles_removed': self.debug_stats['obstacles_removed'],
+            'last_added': self.debug_stats['last_added'],
+            'last_removed': self.debug_stats['last_removed'],
+            'total_obstacles': sum(1 for v in self.obstacle_map.values() if v),
+            'history': self.debug_stats['history'],
+            'iteration': iteration if iteration > 0 else self.debug_stats.get('iteration', 0)
+        }
+        
+        # removed_cells'i None yerine boş set yap (hata önleme)
+        removed_cells_to_send = self.removed_cells if self.removed_cells else set()
+        
+        # GUI'ye gönder (kaldırılan hücreleri de gönder)
         if GUI_AVAILABLE:
             try:
                 update_map_display(
@@ -194,10 +391,14 @@ class AStarPlanner:
                     path_grids,
                     robot_id,
                     status_text,
-                    alt_goal_grid
+                    alt_goal_grid,
+                    debug_info,
+                    removed_cells=removed_cells_to_send
                 )
             except Exception as e:
                 print(f"⚠ GUI güncelleme hatası: {e}")
+                import traceback
+                traceback.print_exc()
         else:
             # GUI yoksa konsola basit bilgi yaz
             print(f"🗺️ {robot_id}: {status_text}")

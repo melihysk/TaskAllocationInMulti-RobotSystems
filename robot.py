@@ -203,9 +203,30 @@ class Robot:
         """LIDAR verilerini kullanarak haritayı güncelle"""
         obstacles = self.detect_obstacles_from_lidar()
         
-        # Engelleri haritaya ekle
+        # ÖNCE: LIDAR menzilindeki mevcut engelleri kontrol et ve yoksa sil
+        # SADECE LIDAR'ın görüş açısı içindeki engelleri kontrol et
+        robot_x, robot_y = self.get_2d_position()
+        robot_orientation = self.get_orientation()
+        removed_count = self.planner.check_and_remove_obstacles_in_range(
+            robot_x, robot_y,
+            robot_orientation,  # Robot yönü
+            self.last_lidar_points, 
+            LIDAR_MAX_RANGE,
+            LIDAR_HORIZONTAL_ANGLE,  # LIDAR görüş açısı
+            obstacle_radius=LIDAR_OBSTACLE_RADIUS  # Engel yarıçapı - ekleme ve kaldırma için aynı değer
+        )
+        
+        if removed_count > 0:
+            print(f"🗑️  {removed_count} engel haritadan silindi (LIDAR ile tespit edilmedi)")
+        
+        # SONRA: Yeni engelleri haritaya ekle
         new_obstacles_added = len(obstacles) > 0
+        obstacles_added_count = 0
         for obs_x, obs_y in obstacles:
+            # Engel eklemeden önce kontrol et (yeni mi?)
+            grid_x, grid_y = self.planner.world_to_grid(obs_x, obs_y)
+            if not self.planner.obstacle_map.get((grid_x, grid_y), False):
+                obstacles_added_count += 1
             self.planner.add_dynamic_obstacle(obs_x, obs_y, LIDAR_OBSTACLE_RADIUS)
         
         # ÖNEMLİ: Yeni engel eklendiyse mevcut rotayı kontrol et

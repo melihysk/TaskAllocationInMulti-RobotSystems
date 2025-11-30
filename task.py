@@ -36,6 +36,7 @@ class Task:
         self.waypoints = waypoints or []  # List[Tuple[float, float]]
         self.current_waypoint_index = 0  # Hangi waypoint'e gidiyor
         self.patrol_direction = 1  # 1: ileri, -1: geri (patrol döngüsü için)
+        self.waypoint_alternative_targets = {}  # {waypoint_index: (alt_x, alt_y)} - Her waypoint için alternatif hedef
         
         # DELIVER: A'dan B'ye taşıma
         self.pickup_position = pickup_position  # Alış pozisyonu

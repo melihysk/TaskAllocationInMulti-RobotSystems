@@ -817,13 +817,93 @@ class Robot:
         target_x, target_y = self.current_task.waypoints[waypoint_index]
         pos_x, pos_y = self.get_2d_position()
         
-        # Waypoint'e olan mesafe
-        distance = math.sqrt((target_x - pos_x)**2 + (target_y - pos_y)**2)
+        # Mevcut waypoint için alternatif hedef var mı kontrol et
+        actual_target_x, actual_target_y = target_x, target_y
+        is_waypoint_blocked = False
         
-        # Waypoint'e ulaşıldı mı?
+        if waypoint_index in self.current_task.waypoint_alternative_targets:
+            # Daha önce hesaplanmış alternatif hedefi kullan
+            actual_target_x, actual_target_y = self.current_task.waypoint_alternative_targets[waypoint_index]
+            is_waypoint_blocked = True
+            # Robot seviyesinde alternatif hedefi de set et (haritada gösterilmesi için)
+            self.alternative_target = (actual_target_x, actual_target_y)
+        else:
+            # Alternatif hedef hesaplanmamış, hesapla
+            target_grid_x, target_grid_y = self.planner.world_to_grid(target_x, target_y)
+            is_waypoint_blocked = not self.planner.is_valid(target_grid_x, target_grid_y)
+            
+            if is_waypoint_blocked:
+                nearest_point = self.planner.find_nearest_reachable_point(
+                    pos_x, pos_y, target_x, target_y
+                )
+                if nearest_point:
+                    actual_target_x, actual_target_y = nearest_point
+                    # Alternatif hedefi kaydet (hem task hem robot seviyesinde)
+                    self.current_task.waypoint_alternative_targets[waypoint_index] = (actual_target_x, actual_target_y)
+                    self.alternative_target = (actual_target_x, actual_target_y)
+                    print(f"⚠ Robot {self.robot_id}: Waypoint {waypoint_index + 1} engel içinde, en yakın noktaya gidiliyor: ({actual_target_x:.2f}, {actual_target_y:.2f})")
+            else:
+                # Waypoint geçerli, alternatif hedef yok
+                self.alternative_target = None
+        
+        # Waypoint'e ulaşıldı mı kontrolü (path planlamadan önce, çünkü waypoint değişebilir)
+        distance_to_actual = math.sqrt((actual_target_x - pos_x)**2 + (actual_target_y - pos_y)**2)
+        distance_to_original = math.sqrt((target_x - pos_x)**2 + (target_y - pos_y)**2)
+        
+        # Waypoint'e ulaşıldı mı? Önce kontrol et, sonra path planla
         waypoint_reached = False
-        if distance < GOAL_THRESHOLD:
+        if distance_to_actual < GOAL_THRESHOLD:
+            # Alternatif hedefe veya orijinal waypoint'e ulaşıldı
+            # Alternatif hedef kullanılıyorsa, orijinal waypoint'e de yakınsa waypoint'e ulaşıldı say
+            if is_waypoint_blocked and waypoint_index in self.current_task.waypoint_alternative_targets:
+                # Alternatif hedefe ulaşıldı - orijinal waypoint'e yakınlık kontrolü yap
+                if distance_to_original < GOAL_THRESHOLD * 3:  # Alternatif hedef genellikle yakın, tolerans
+                    print(f"✓ Robot {self.robot_id}: Waypoint {waypoint_index + 1}/{len(self.current_task.waypoints)} ulaşıldı (alternatif hedef): ({target_x:.2f}, {target_y:.2f})")
+                    waypoint_reached = True
+                else:
+                    # Alternatif hedefe ulaşıldı ama orijinal waypoint'e uzak
+                    # Alternatif hedefe ulaşıldı say ve sonraki waypoint'e geç
+                    print(f"✓ Robot {self.robot_id}: Alternatif hedefe ulaşıldı, waypoint {waypoint_index + 1} atlanıyor: ({target_x:.2f}, {target_y:.2f})")
+                    waypoint_reached = True
+            else:
+                # Orijinal waypoint'e ulaşıldı
+                print(f"✓ Robot {self.robot_id}: Waypoint {waypoint_index + 1}/{len(self.current_task.waypoints)} ulaşıldı: ({target_x:.2f}, {target_y:.2f})")
+                waypoint_reached = True
+            
+            if waypoint_reached:
+                # Bu waypoint için alternatif hedefi temizle
+                if waypoint_index in self.current_task.waypoint_alternative_targets:
+                    del self.current_task.waypoint_alternative_targets[waypoint_index]
+                
+                # Robot seviyesinde alternatif hedefi de temizle
+                self.alternative_target = None
+                
+                # Path'i sıfırla - yeni waypoint için yeniden planlanacak
+                self.current_path = None
+                self.waypoint_index = 0
+                
+                # Sonraki waypoint'e geç
+                self.current_task.current_waypoint_index += self.current_task.patrol_direction
+                
+                # Sınır kontrolü - döngü için
+                if self.current_task.current_waypoint_index >= len(self.current_task.waypoints):
+                    # Son waypoint'e ulaşıldı, başa dön
+                    self.current_task.current_waypoint_index = 0
+                    print(f"🔄 Robot {self.robot_id}: Patrol turu tamamlandı, başa dönüyor...")
+                elif self.current_task.current_waypoint_index < 0:
+                    # İlk waypoint'ten geri gitti, sona git
+                    self.current_task.current_waypoint_index = len(self.current_task.waypoints) - 1
+                
+        elif not is_waypoint_blocked and distance_to_original < GOAL_THRESHOLD:
+            # Orijinal waypoint engel içinde değil ve ulaşıldı
             print(f"✓ Robot {self.robot_id}: Waypoint {waypoint_index + 1}/{len(self.current_task.waypoints)} ulaşıldı: ({target_x:.2f}, {target_y:.2f})")
+            
+            # Bu waypoint için alternatif hedefi temizle (varsa)
+            if waypoint_index in self.current_task.waypoint_alternative_targets:
+                del self.current_task.waypoint_alternative_targets[waypoint_index]
+            
+            # Robot seviyesinde alternatif hedefi de temizle
+            self.alternative_target = None
             
             # Path'i sıfırla - yeni waypoint için yeniden planlanacak
             self.current_path = None
@@ -843,35 +923,39 @@ class Robot:
             
             waypoint_reached = True
         
-        # Mevcut waypoint'e yol planla (gerekirse)
-        current_waypoint = self.current_task.waypoints[self.current_task.current_waypoint_index]
-        current_target_x, current_target_y = current_waypoint
-        
-        # Path yoksa veya yanlış hedefe gidiyorsa yeniden planla
-        if self.current_path is None or len(self.current_path) == 0 or waypoint_reached:
-            # Yol yok veya waypoint değişti, yeniden planla
-            if self.plan_path_to_target(current_target_x, current_target_y, show_map=False):
-                self.waypoint_index = 1  # Yeni path başladı, ilk waypoint'ten başla
-            else:
-                # Yol bulunamadı, basit path ile devam et
-                self.current_path = [(pos_x, pos_y), current_waypoint]
-                self.waypoint_index = 1
-        else:
-            # Path'in hedefi doğru mu kontrol et
-            if len(self.current_path) > 0:
+        # Mevcut waypoint'e yol planla (gerekirse) - alternatif hedefi kullan
+        # Not: waypoint_reached True ise, waypoint değişti, path zaten sıfırlandı
+        # Bir sonraki iterasyonda yeni waypoint için path planlanacak
+        if not waypoint_reached:
+            path_needs_update = False
+            if self.current_path is None or len(self.current_path) == 0:
+                path_needs_update = True
+            elif len(self.current_path) > 0:
+                # Path'in hedefi doğru mu kontrol et (alternatif hedefe göre)
                 path_target_x, path_target_y = self.current_path[-1]
-                # Hedef farklıysa yeniden planla
-                if abs(path_target_x - current_target_x) > 0.1 or abs(path_target_y - current_target_y) > 0.1:
-                    if self.plan_path_to_target(current_target_x, current_target_y, show_map=False):
-                        self.waypoint_index = 1
+                # Mevcut waypoint'e ait path var mı kontrol et
+                if abs(path_target_x - actual_target_x) > 0.1 or abs(path_target_y - actual_target_y) > 0.1:
+                    path_needs_update = True
+            
+            if path_needs_update:
+                # Alternatif hedefe yol planla (haritada göster)
+                if self.plan_path_to_target(actual_target_x, actual_target_y, show_map=True):
+                    self.waypoint_index = 1  # Yeni path başladı, ilk waypoint'ten başla
+                else:
+                    # Yol bulunamadı, basit path ile devam et
+                    self.current_path = [(pos_x, pos_y), (actual_target_x, actual_target_y)]
+                    self.waypoint_index = 1
         
-        # Waypoint takibi (normal GOTO mantığı)
+        # Waypoint takibi (normal GOTO mantığı) - alternatif hedefe gidiyoruz
         if self.current_path and self.waypoint_index < len(self.current_path):
             target_wp_x, target_wp_y = self.current_path[self.waypoint_index]
             distance_to_wp = self.move_to_waypoint(target_wp_x, target_wp_y)
             
             if distance_to_wp < WAYPOINT_THRESHOLD:
                 self.waypoint_index += 1
+        elif not self.current_path or len(self.current_path) == 0:
+            # Path yoksa alternatif hedefe doğrudan git
+            self.move_to_waypoint(actual_target_x, actual_target_y)
         
         # PATROL görevi sonsuz döngüde çalışır, hiç bitmez
         return False

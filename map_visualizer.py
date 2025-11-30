@@ -390,7 +390,7 @@ class MapCanvas(QWidget):
                 if self.hovered_grid == grid_coord:
                     painter.setBrush(QBrush(self.color_hover))
                     painter.setPen(QPen(QColor(255, 200, 0), 2))  # Daha kalın sarı kenar
-                    painter.drawRect(rect)
+                painter.drawRect(rect)
         
         # 2. Lidar noktalarını çiz (koyu mavi, grid hücresinden küçük)
         if self.lidar_points:
@@ -1038,7 +1038,7 @@ class MapVisualizer(QMainWindow):
         self.task_list_widget.setPlainText(task_text)
     
     def update_task_goals_on_map(self):
-        """Haritada görev hedeflerini güncelle"""
+        """Haritada görev hedeflerini güncelle - sadece aktif görevler (pending ve in_progress)"""
         if not self.get_tasks_callback:
             return
         
@@ -1046,21 +1046,30 @@ class MapVisualizer(QMainWindow):
         task_goals = set()
         
         for task in tasks:
+            # Sadece aktif görevleri göster (pending ve in_progress)
+            if task.status.value not in ["pending", "in_progress"]:
+                continue
+            
             if task.task_type.value == "goto":
                 grid_x, grid_y = self.canvas.world_to_grid(task.target_position[0], task.target_position[1])
                 task_goals.add((grid_x, grid_y))
             elif task.task_type.value == "deliver":
-                # Pickup ve delivery pozisyonları
-                pickup_grid = self.canvas.world_to_grid(task.pickup_position[0], task.pickup_position[1])
-                delivery_grid = self.canvas.world_to_grid(task.delivery_position[0], task.delivery_position[1])
-                task_goals.add(pickup_grid)
-                task_goals.add(delivery_grid)
+                # Pickup ve delivery pozisyonları - sadece henüz tamamlanmamışsa
+                if not task.has_picked_up:
+                    # Pickup aşaması
+                    pickup_grid = self.canvas.world_to_grid(task.pickup_position[0], task.pickup_position[1])
+                    task_goals.add(pickup_grid)
+                else:
+                    # Delivery aşaması
+                    delivery_grid = self.canvas.world_to_grid(task.delivery_position[0], task.delivery_position[1])
+                    task_goals.add(delivery_grid)
             elif task.task_type.value == "return":
-                # Hedef pozisyonu
-                dest_grid = self.canvas.world_to_grid(task.target_position[0], task.target_position[1])
-                task_goals.add(dest_grid)
+                # Hedef pozisyonu - sadece henüz hedefe ulaşılmamışsa
+                if not task.has_reached_destination:
+                    dest_grid = self.canvas.world_to_grid(task.target_position[0], task.target_position[1])
+                    task_goals.add(dest_grid)
             elif task.task_type.value == "patrol":
-                # Tüm waypoint'ler
+                # Tüm waypoint'ler (PATROL sürekli döngüde)
                 for waypoint in task.waypoints:
                     wp_grid = self.canvas.world_to_grid(waypoint[0], waypoint[1])
                     task_goals.add(wp_grid)

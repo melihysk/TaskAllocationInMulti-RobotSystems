@@ -88,15 +88,8 @@ if __name__ == "__main__":
             planner.add_boundary_walls(thickness=WALL_THICKNESS)
             print("Sinir duvarlari eklendi\n")
         
-        # Gorevler ekle
-        print("Gorevler ekleniyor...\n")
-        task_manager.create_goto_task(-3.5, 2.7, priority=0)
-        task_manager.create_goto_task(-7.0, 0.0, priority=3)
-        task_manager.create_goto_task(2.0, -4.0, priority=2)
-        task_manager.create_goto_task(2.4, 4.7, priority=1)
-        
-        print(task_manager.get_status_summary())
-        print("\nGorev sistemi baslatildi. GUI uzerinden kontrol edebilirsiniz.\n")
+        # Örnek görevler kaldırıldı - artık GUI'den eklenebilir
+        print("Simulasyon hazir! GUI'den gorev ekleyebilirsiniz.\n")
         
         state['started'] = True
         state['iteration'] = 0
@@ -262,12 +255,26 @@ if __name__ == "__main__":
                     status = robot.status.value
                     task_info = f"Gorev: {robot.current_task.task_id}" if robot.current_task else "Bosta"
                     print(f"  Robot {robot.robot_id}: Pos({pos_x:.2f}, {pos_y:.2f}) | {status} | {task_info}")
+                
+                # Görev listesini güncelle
+                if visualizer:
+                    visualizer.update_task_list()
+                    visualizer.update_task_goals_on_map()
+            
+            # Her iterasyonda görev listesini güncelle (daha sık güncelleme için)
+            if state['iteration'] % 10 == 0:
+                if visualizer:
+                    visualizer.update_task_list()
+                    visualizer.update_task_goals_on_map()
             
             # Tum gorevler tamamlandi mi?
             if (len(task_manager.get_pending_tasks()) == 0 and 
                 all(r.is_available() for r in task_manager.robots.values())):
                 print("\nTum gorevler tamamlandi!")
-                return False  # Simulasyonu durdur
+                # Pencereyi kapatma, sadece mesaj göster
+                if visualizer:
+                    visualizer.update_task_list()
+                return True  # Simulasyonu durdurma, arayüz açık kalsın
             
             # Maksimum iterasyon kontrolu
             if state['iteration'] >= MAX_ITERATIONS:
@@ -283,6 +290,44 @@ if __name__ == "__main__":
             traceback.print_exc()
             return False  # Hata olursa durdur
     
+    def on_create_task(task_type: str, params: dict):
+        """GUI'den gorev olusturma callback'i"""
+        try:
+            if task_type == 'goto':
+                task_manager.create_goto_task(params['x'], params['y'], priority=params['priority'])
+            elif task_type == 'deliver':
+                task_manager.create_deliver_task(
+                    pickup_x=params['pickup_x'], pickup_y=params['pickup_y'],
+                    delivery_x=params['delivery_x'], delivery_y=params['delivery_y'],
+                    priority=params['priority']
+                )
+            elif task_type == 'return':
+                task_manager.create_return_task(
+                    destination_x=params['x'], destination_y=params['y'],
+                    priority=params['priority']
+                )
+            elif task_type == 'patrol':
+                task_manager.create_patrol_task(
+                    waypoints=params['waypoints'],
+                    priority=params['priority']
+                )
+            print(f"✓ Yeni görev eklendi: {task_type}")
+            print(task_manager.get_status_summary())
+            
+            # GUI'yi güncelle
+            if visualizer:
+                visualizer.update_task_list()
+                visualizer.update_task_goals_on_map()
+        except Exception as e:
+            print(f"✗ Görev oluşturma hatası: {e}")
+            import traceback
+            traceback.print_exc()
+    
+    def get_tasks():
+        """Tüm görevleri döndür (GUI için)"""
+        all_tasks = task_manager.tasks + task_manager.completed_tasks + task_manager.failed_tasks
+        return all_tasks
+    
     # GUI Harita Goerselleştirme Penceresini Baslat
     print("GUI harita goerselleştirme baslatiliyor...")
     visualizer = init_visualizer(GRID_SIZE_X, GRID_SIZE_Y, 
@@ -297,8 +342,13 @@ if __name__ == "__main__":
         start_callback=on_start,
         pause_callback=on_pause,
         stop_callback=on_stop,
-        update_callback=on_update
+        update_callback=on_update,
+        create_task_callback=on_create_task,
+        get_tasks_callback=get_tasks
     )
+    
+    # İlk görev listesini güncelle
+    visualizer.update_task_list()
     
     print("="*60)
     print("Simulasyon hazir!")

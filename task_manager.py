@@ -3,7 +3,7 @@ Görev Yöneticisi Modülü
 Task Manager Module
 """
 
-from typing import List, Dict
+from typing import List, Dict, Tuple
 from task import Task
 from robot import Robot
 from constants import TaskStatus, TaskType
@@ -26,12 +26,85 @@ class TaskManager:
     def add_task(self, task: Task):
         """Sisteme görev ekle"""
         self.tasks.append(task)
-        print(f"✓ Görev {task.task_id} listeye eklendi: {task.task_type.value} → {task.target_position}")
+        # Farklı görev tipleri için farklı mesajlar
+        if task.task_type == TaskType.PATROL:
+            print(f"✓ Görev {task.task_id} listeye eklendi: {task.task_type.value} ({len(task.waypoints)} waypoint)")
+        elif task.task_type == TaskType.DELIVER:
+            print(f"✓ Görev {task.task_id} listeye eklendi: {task.task_type.value} → {task.delivery_position}")
+        elif task.task_type == TaskType.RETURN:
+            print(f"✓ Görev {task.task_id} listeye eklendi: {task.task_type.value} → {task.target_position}")
+        else:
+            print(f"✓ Görev {task.task_id} listeye eklendi: {task.task_type.value} → {task.target_position}")
         
     def create_goto_task(self, x: float, y: float, priority: int = 0) -> Task:
         """GOTO görevi oluştur ve ekle"""
         task = Task(TaskType.GOTO, (x, y), priority)
         self.add_task(task)
+        return task
+    
+    def create_patrol_task(self, waypoints: List[Tuple[float, float]], priority: int = 0) -> Task:
+        """
+        PATROL görevi oluştur ve ekle
+        
+        Args:
+            waypoints: Robotun devriye gezmesi gereken noktalar listesi [(x1, y1), (x2, y2), ...]
+            priority: Görev önceliği (büyük sayı = yüksek öncelik)
+        
+        Returns:
+            Oluşturulan Task nesnesi
+        """
+        if not waypoints or len(waypoints) == 0:
+            raise ValueError("PATROL görevi için en az bir waypoint gereklidir!")
+        
+        # İlk waypoint'i hedef olarak kullan
+        task = Task(TaskType.PATROL, waypoints[0], priority, waypoints=waypoints)
+        self.add_task(task)
+        print(f"✓ PATROL görevi oluşturuldu: {len(waypoints)} waypoint")
+        return task
+    
+    def create_deliver_task(self, pickup_x: float, pickup_y: float, 
+                           delivery_x: float, delivery_y: float, 
+                           priority: int = 0) -> Task:
+        """
+        DELIVER görevi oluştur ve ekle
+        
+        Args:
+            pickup_x, pickup_y: Objenin alınacağı pozisyon
+            delivery_x, delivery_y: Objenin teslim edileceği pozisyon
+            priority: Görev önceliği (büyük sayı = yüksek öncelik)
+        
+        Returns:
+            Oluşturulan Task nesnesi
+        """
+        task = Task(TaskType.DELIVER, (pickup_x, pickup_y), priority,
+                   pickup_position=(pickup_x, pickup_y),
+                   delivery_position=(delivery_x, delivery_y))
+        self.add_task(task)
+        print(f"✓ DELIVER görevi oluşturuldu: ({pickup_x:.2f}, {pickup_y:.2f}) → ({delivery_x:.2f}, {delivery_y:.2f})")
+        return task
+    
+    def create_return_task(self, destination_x: float, destination_y: float,
+                          return_x: float = None, return_y: float = None,
+                          priority: int = 0) -> Task:
+        """
+        RETURN görevi oluştur ve ekle - Bir yere git, sonra başlangıç noktasına dön
+        
+        Args:
+            destination_x, destination_y: Gidilecek hedef pozisyon
+            return_x, return_y: Geri dönülecek pozisyon (None ise görev atandığında robot pozisyonu kullanılır)
+            priority: Görev önceliği (büyük sayı = yüksek öncelik)
+        
+        Returns:
+            Oluşturulan Task nesnesi
+        """
+        return_position = (return_x, return_y) if return_x is not None and return_y is not None else None
+        task = Task(TaskType.RETURN, (destination_x, destination_y), priority,
+                   return_position=return_position)
+        self.add_task(task)
+        if return_position:
+            print(f"✓ RETURN görevi oluşturuldu: ({destination_x:.2f}, {destination_y:.2f}) → ({return_x:.2f}, {return_y:.2f})")
+        else:
+            print(f"✓ RETURN görevi oluşturuldu: ({destination_x:.2f}, {destination_y:.2f}) → (başlangıç pozisyonu)")
         return task
     
     def get_available_robots(self) -> List[Robot]:

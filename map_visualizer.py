@@ -6,9 +6,11 @@ Map Visualization Module - PyQt5 GUI
 import sys
 import math
 from PyQt5.QtWidgets import (QApplication, QMainWindow, QWidget, QVBoxLayout, 
-                             QHBoxLayout, QLabel, QPushButton, QTextEdit, QSplitter)
-from PyQt5.QtGui import QPainter, QColor, QPen, QBrush, QFont, QPolygonF
-from PyQt5.QtCore import Qt, QRectF, QTimer, QPointF
+                             QHBoxLayout, QLabel, QPushButton, QTextEdit, QSplitter,
+                             QGroupBox, QLineEdit, QComboBox, QSpinBox, QRadioButton,
+                             QButtonGroup, QMessageBox)
+from PyQt5.QtGui import QPainter, QColor, QPen, QBrush, QFont, QPolygonF, QMouseEvent
+from PyQt5.QtCore import Qt, QRectF, QTimer, QPointF, pyqtSignal
 from typing import List, Tuple, Optional, Dict, Callable
 import threading
 from datetime import datetime
@@ -43,6 +45,9 @@ class MapCanvas(QWidget):
         self.robot_id = "Robot"
         self.status_text = ""
         
+        # Görev hedefleri (yeşil renkle gösterilecek)
+        self.task_goals = set()  # {(grid_x, grid_y), ...}
+        
         # Lidar verileri
         self.lidar_points = []  # [(x, y), ...] - dünya koordinatları
         self.robot_position = None  # (x, y) - dünya koordinatları
@@ -71,6 +76,16 @@ class MapCanvas(QWidget):
         # Minimum boyut ayarla (çok küçülmesin)
         self.setMinimumSize(400, 400)
         
+        # Mouse tracking için
+        self.setMouseTracking(True)  # Mouse hareketini izle
+        
+        # Mouse click callback (koordinat seçimi için)
+        self.click_callback = None
+        
+        # Hover edilen grid hücresi (grid koordinatları)
+        self.hovered_grid = None  # (grid_x, grid_y)
+        self.hovered_world_coords = None  # (world_x, world_y)
+        
         # Renkler
         self.color_empty = QColor(240, 240, 240)      # Açık gri - boş alan
         self.color_obstacle = QColor(60, 60, 60)      # Koyu gri - engel
@@ -82,6 +97,7 @@ class MapCanvas(QWidget):
         self.color_grid = QColor(200, 200, 200)       # Grid çizgileri
         self.color_lidar_point = QColor(0, 50, 150)   # Koyu mavi - lidar noktaları
         self.color_lidar_area = QColor(255, 255, 200) # Açık sarı - lidar tarama alanı
+        self.color_hover = QColor(255, 255, 0, 150)   # Sarı yarı saydam - hover edilen hücre
         
     def update_map(self, obstacle_map: Dict, start_grid: Tuple = None, 
                    goal_grid: Tuple = None, path_grids: set = None,
@@ -89,7 +105,8 @@ class MapCanvas(QWidget):
                    alt_goal_grid: Tuple = None, debug_info: Dict = None,
                    removed_cells: set = None, lidar_points: List = None,
                    robot_position: Tuple = None, robot_orientation: float = None,
-                   lidar_scanning_angle: float = None, lidar_max_range: float = None):
+                   lidar_scanning_angle: float = None, lidar_max_range: float = None,
+                   task_goals: set = None):
         """Harita verilerini güncelle"""
         self.obstacle_map = obstacle_map
         self.removed_cells = removed_cells if removed_cells else set()
@@ -99,6 +116,8 @@ class MapCanvas(QWidget):
         self.path_grids = path_grids if path_grids else set()
         self.robot_id = robot_id
         self.status_text = status_text
+        if task_goals is not None:
+            self.task_goals = task_goals
         
         # Lidar verilerini güncelle
         if lidar_points is not None:
@@ -136,6 +155,115 @@ class MapCanvas(QWidget):
         world_x = grid_x * self.grid_resolution + self.grid_offset_x + self.grid_resolution / 2
         world_y = grid_y * self.grid_resolution + self.grid_offset_y + self.grid_resolution / 2
         return world_x, world_y
+    
+    def world_to_grid(self, world_x: float, world_y: float) -> Tuple[int, int]:
+        """Dünya koordinatlarını grid koordinatlarına çevir"""
+        grid_x = int((world_x - self.grid_offset_x) / self.grid_resolution)
+        grid_y = int((world_y - self.grid_offset_y) / self.grid_resolution)
+        return grid_x, grid_y
+    
+    def screen_to_world(self, screen_x: float, screen_y: float) -> Optional[Tuple[float, float]]:
+        """Ekran koordinatlarını dünya koordinatlarına çevir"""
+        # Harita başlangıç pozisyonu (paintEvent ile aynı)
+        offset_x = 50
+        offset_y = 70
+        
+        # Widget boyutuna göre cell_size'ı hesapla (paintEvent ile aynı)
+        available_width = self.width() - offset_x - 50
+        available_height = self.height() - offset_y - 100
+        cell_size_x = available_width / self.grid_size_x
+        cell_size_y = available_height / self.grid_size_y
+        cell_size = min(cell_size_x, cell_size_y, 20)
+        if cell_size < 1:
+            cell_size = 1
+        
+        # Harita alanında mı kontrol et
+        map_width = self.grid_size_x * cell_size
+        map_height = self.grid_size_y * cell_size
+        
+        if (screen_x < offset_x or screen_x > offset_x + map_width or
+            screen_y < offset_y or screen_y > offset_y + map_height):
+            return None  # Harita dışında
+        
+        # Ekran koordinatlarını grid koordinatlarına çevir
+        grid_x = (screen_x - offset_x) / cell_size
+        grid_y = self.grid_size_y - 1 - (screen_y - offset_y) / cell_size
+        
+        # Grid koordinatlarını dünya koordinatlarına çevir
+        world_x = grid_x * self.grid_resolution + self.grid_offset_x
+        world_y = grid_y * self.grid_resolution + self.grid_offset_y
+        
+        return world_x, world_y
+    
+    def set_click_callback(self, callback: Callable[[float, float], None]):
+        """Mouse click callback'ini ayarla"""
+        self.click_callback = callback
+    
+    def screen_to_grid(self, screen_x: float, screen_y: float) -> Optional[Tuple[int, int]]:
+        """Ekran koordinatlarını grid koordinatlarına çevir"""
+        # Harita başlangıç pozisyonu (paintEvent ile aynı)
+        offset_x = 50
+        offset_y = 70
+        
+        # Widget boyutuna göre cell_size'ı hesapla (paintEvent ile aynı)
+        available_width = self.width() - offset_x - 50
+        available_height = self.height() - offset_y - 100
+        cell_size_x = available_width / self.grid_size_x
+        cell_size_y = available_height / self.grid_size_y
+        cell_size = min(cell_size_x, cell_size_y, 20)
+        if cell_size < 1:
+            cell_size = 1
+        
+        # Harita alanında mı kontrol et
+        map_width = self.grid_size_x * cell_size
+        map_height = self.grid_size_y * cell_size
+        
+        if (screen_x < offset_x or screen_x > offset_x + map_width or
+            screen_y < offset_y or screen_y > offset_y + map_height):
+            return None  # Harita dışında
+        
+        # Ekran koordinatlarını grid koordinatlarına çevir
+        grid_x = int((screen_x - offset_x) / cell_size)
+        grid_y = int(self.grid_size_y - 1 - (screen_y - offset_y) / cell_size)
+        
+        # Grid sınırları içinde mi kontrol et
+        if grid_x < 0 or grid_x >= self.grid_size_x or grid_y < 0 or grid_y >= self.grid_size_y:
+            return None
+        
+        return grid_x, grid_y
+    
+    def mouseMoveEvent(self, event: QMouseEvent):
+        """Mouse hareket olayı - hover efekti için"""
+        grid_coords = self.screen_to_grid(event.x(), event.y())
+        
+        if grid_coords != self.hovered_grid:
+            self.hovered_grid = grid_coords
+            
+            # Dünya koordinatlarını hesapla (hücre merkezi)
+            if grid_coords:
+                self.hovered_world_coords = self.grid_to_world(grid_coords[0], grid_coords[1])
+            else:
+                self.hovered_world_coords = None
+            
+            self.update()  # Yeniden çiz
+    
+    def leaveEvent(self, event):
+        """Widget'tan çıkıldığında hover efekti kaldır"""
+        if self.hovered_grid is not None:
+            self.hovered_grid = None
+            self.hovered_world_coords = None
+            self.update()  # Yeniden çiz
+    
+    def mousePressEvent(self, event: QMouseEvent):
+        """Mouse tıklama olayı"""
+        if event.button() == Qt.LeftButton and self.click_callback:
+            # Hover edilen hücreyi kullan veya tıklanan yeri kullan
+            if self.hovered_world_coords:
+                self.click_callback(self.hovered_world_coords[0], self.hovered_world_coords[1])
+            else:
+                world_coords = self.screen_to_world(event.x(), event.y())
+                if world_coords:
+                    self.click_callback(world_coords[0], world_coords[1])
     
     def is_cell_in_lidar_area(self, grid_x: int, grid_y: int) -> bool:
         """Grid hücresinin lidar tarama alanı içinde olup olmadığını kontrol et"""
@@ -215,7 +343,7 @@ class MapCanvas(QWidget):
                 rect_y = offset_y + display_y * self.cell_size
                 rect = QRectF(rect_x, rect_y, self.cell_size, self.cell_size)
                 
-                # Öncelik sırası: Robot > Alternatif Hedef > Hedef > Yol > Kaldırılan Engel (mor) > Engel (siyah) > Boş
+                # Öncelik sırası: Robot > Alternatif Hedef > Hedef > Görev Hedefleri > Yol > Kaldırılan Engel (mor) > Engel (siyah) > Boş
                 if grid_coord == self.start_grid:
                     painter.setBrush(QBrush(self.color_robot))
                     painter.setPen(QPen(Qt.darkRed, 1))
@@ -223,6 +351,10 @@ class MapCanvas(QWidget):
                     painter.setBrush(QBrush(self.color_alt_goal))
                     painter.setPen(QPen(QColor(200, 100, 0), 2))
                 elif grid_coord == self.goal_grid:
+                    painter.setBrush(QBrush(self.color_goal))
+                    painter.setPen(QPen(Qt.darkGreen, 1))
+                elif grid_coord in self.task_goals:
+                    # Görev hedefleri - yeşil renkle
                     painter.setBrush(QBrush(self.color_goal))
                     painter.setPen(QPen(Qt.darkGreen, 1))
                 elif grid_coord in self.path_grids:
@@ -247,6 +379,18 @@ class MapCanvas(QWidget):
                         painter.setPen(QPen(self.color_grid, 0.3))
                 
                 painter.drawRect(rect)
+                
+                # Hover efekti - en üstte çizilir (önce temel hücre çizilir, sonra hover overlay)
+                if self.hovered_grid == grid_coord:
+                    painter.setBrush(QBrush(self.color_hover))
+                    painter.setPen(QPen(QColor(255, 200, 0), 2))  # Daha kalın sarı kenar
+                    painter.drawRect(rect)
+                
+                # Hover efekti - hover edilen hücre üzerine yarı saydam overlay
+                if self.hovered_grid == grid_coord:
+                    painter.setBrush(QBrush(self.color_hover))
+                    painter.setPen(QPen(QColor(255, 200, 0), 2))  # Daha kalın sarı kenar
+                    painter.drawRect(rect)
         
         # 2. Lidar noktalarını çiz (koyu mavi, grid hücresinden küçük)
         if self.lidar_points:
@@ -354,6 +498,8 @@ class MapVisualizer(QMainWindow):
         self.pause_callback = None
         self.stop_callback = None
         self.update_callback = None
+        self.create_task_callback = None  # Görev oluşturma callback'i
+        self.get_tasks_callback = None  # Görevleri almak için callback
         
         self.setWindowTitle("CoppeliaSim - Harita Görselleştirme")
         
@@ -365,13 +511,17 @@ class MapVisualizer(QMainWindow):
         main_layout = QVBoxLayout()
         central_widget.setLayout(main_layout)
         
-        # Splitter: Harita ve Debug paneli yan yana (sadece DEBUG_MODE aktifse)
+        # Splitter: Harita, Görev Paneli ve Debug paneli yan yana
         splitter = QSplitter(Qt.Horizontal)
         main_layout.addWidget(splitter)
         
         # Harita canvas
         self.canvas = MapCanvas(grid_size_x, grid_size_y)
         splitter.addWidget(self.canvas)
+        
+        # Görev Atama Paneli (her zaman görünür)
+        task_panel = self._create_task_panel()
+        splitter.addWidget(task_panel)
         
         # Debug paneli (sadece DEBUG_MODE = True ise göster)
         self.debug_panel = None
@@ -404,10 +554,10 @@ class MapVisualizer(QMainWindow):
             
             splitter.addWidget(debug_panel)
             self.debug_panel = debug_panel
-            splitter.setSizes([700, 300])  # Harita 700px, Debug 300px
+            splitter.setSizes([700, 350, 300])  # Harita, Görev, Debug
         else:
-            # DEBUG_MODE kapalıysa sadece harita göster
-            splitter.setSizes([1000])  # Sadece harita, tam genişlik
+            # DEBUG_MODE kapalıysa harita ve görev paneli
+            splitter.setSizes([700, 350])  # Harita, Görev Paneli
         
         # Butonlar için horizontal layout
         button_layout = QHBoxLayout()
@@ -485,6 +635,25 @@ class MapVisualizer(QMainWindow):
         
         main_layout.addLayout(button_layout)
         
+        # Görev listesi paneli (haritanın altında)
+        task_list_group = QGroupBox("📋 Görev Listesi")
+        task_list_layout = QVBoxLayout()
+        self.task_list_widget = QTextEdit()
+        self.task_list_widget.setReadOnly(True)
+        self.task_list_widget.setMaximumHeight(120)
+        self.task_list_widget.setFont(QFont('Courier', 9))
+        self.task_list_widget.setStyleSheet("""
+            QTextEdit {
+                background-color: #f5f5f5;
+                border: 1px solid #ccc;
+                border-radius: 3px;
+            }
+        """)
+        self.task_list_widget.setPlainText("Henüz görev yok. Görev atama panelinden görev oluşturabilirsiniz.")
+        task_list_layout.addWidget(self.task_list_widget)
+        task_list_group.setLayout(task_list_layout)
+        main_layout.addWidget(task_list_group)
+        
         # Başlangıç pencere boyutu (debug paneli için daha geniş, sadece DEBUG_MODE aktifse)
         if initial_width is None:
             if DEBUG_MODE:
@@ -512,15 +681,393 @@ class MapVisualizer(QMainWindow):
                                       position_x, position_y)
         return cls._instance
     
+    def _create_task_panel(self) -> QWidget:
+        """Görev atama paneli oluştur"""
+        task_panel = QWidget()
+        task_panel.setMaximumWidth(400)
+        task_panel.setMinimumWidth(300)
+        task_layout = QVBoxLayout()
+        task_panel.setLayout(task_layout)
+        
+        # Başlık
+        task_title = QLabel("📋 Görev Atama Paneli")
+        task_title.setFont(QFont('Arial', 12, QFont.Bold))
+        task_title.setStyleSheet("background-color: #9C27B0; color: white; padding: 5px; border-radius: 3px;")
+        task_layout.addWidget(task_title)
+        
+        # Görev tipi seçimi
+        task_type_group = QGroupBox("Görev Tipi")
+        task_type_layout = QVBoxLayout()
+        self.task_type_group = QButtonGroup()
+        
+        self.task_goto_radio = QRadioButton("GOTO - Belirli noktaya git")
+        self.task_deliver_radio = QRadioButton("DELIVER - A'dan B'ye taşı")
+        self.task_return_radio = QRadioButton("RETURN - Git ve geri dön")
+        self.task_patrol_radio = QRadioButton("PATROL - Waypoint'ler arasında dolaş")
+        
+        self.task_type_group.addButton(self.task_goto_radio, 0)
+        self.task_type_group.addButton(self.task_deliver_radio, 1)
+        self.task_type_group.addButton(self.task_return_radio, 2)
+        self.task_type_group.addButton(self.task_patrol_radio, 3)
+        
+        self.task_goto_radio.setChecked(True)  # Varsayılan
+        
+        task_type_layout.addWidget(self.task_goto_radio)
+        task_type_layout.addWidget(self.task_deliver_radio)
+        task_type_layout.addWidget(self.task_return_radio)
+        task_type_layout.addWidget(self.task_patrol_radio)
+        task_type_group.setLayout(task_type_layout)
+        task_layout.addWidget(task_type_group)
+        
+        # GOTO / RETURN koordinatları
+        goto_group = QGroupBox("Hedef Koordinatı")
+        goto_layout = QVBoxLayout()
+        goto_h1 = QHBoxLayout()
+        goto_h1.addWidget(QLabel("X:"))
+        self.goto_x_input = QLineEdit()
+        self.goto_x_input.setPlaceholderText("Haritaya tıklayın veya girin")
+        goto_h1.addWidget(self.goto_x_input)
+        goto_h2 = QHBoxLayout()
+        goto_h2.addWidget(QLabel("Y:"))
+        self.goto_y_input = QLineEdit()
+        self.goto_y_input.setPlaceholderText("Haritaya tıklayın veya girin")
+        goto_h2.addWidget(self.goto_y_input)
+        goto_layout.addLayout(goto_h1)
+        goto_layout.addLayout(goto_h2)
+        goto_group.setLayout(goto_layout)
+        task_layout.addWidget(goto_group)
+        self.goto_group = goto_group
+        
+        # DELIVER koordinatları
+        deliver_group = QGroupBox("DELIVER Koordinatları")
+        deliver_layout = QVBoxLayout()
+        deliver_h1 = QHBoxLayout()
+        deliver_h1.addWidget(QLabel("Pickup X:"))
+        self.deliver_pickup_x = QLineEdit()
+        self.deliver_pickup_x.setPlaceholderText("Alış X")
+        deliver_h1.addWidget(self.deliver_pickup_x)
+        deliver_h2 = QHBoxLayout()
+        deliver_h2.addWidget(QLabel("Pickup Y:"))
+        self.deliver_pickup_y = QLineEdit()
+        self.deliver_pickup_y.setPlaceholderText("Alış Y")
+        deliver_h2.addWidget(self.deliver_pickup_y)
+        deliver_h3 = QHBoxLayout()
+        deliver_h3.addWidget(QLabel("Delivery X:"))
+        self.deliver_delivery_x = QLineEdit()
+        self.deliver_delivery_x.setPlaceholderText("Teslim X")
+        deliver_h3.addWidget(self.deliver_delivery_x)
+        deliver_h4 = QHBoxLayout()
+        deliver_h4.addWidget(QLabel("Delivery Y:"))
+        self.deliver_delivery_y = QLineEdit()
+        self.deliver_delivery_y.setPlaceholderText("Teslim Y")
+        deliver_h4.addWidget(self.deliver_delivery_y)
+        deliver_layout.addLayout(deliver_h1)
+        deliver_layout.addLayout(deliver_h2)
+        deliver_layout.addLayout(deliver_h3)
+        deliver_layout.addLayout(deliver_h4)
+        deliver_group.setLayout(deliver_layout)
+        task_layout.addWidget(deliver_group)
+        self.deliver_group = deliver_group
+        deliver_group.setVisible(False)
+        
+        # PATROL waypoint'leri
+        patrol_group = QGroupBox("PATROL Waypoint'leri")
+        patrol_layout = QVBoxLayout()
+        self.patrol_waypoints_list = QTextEdit()
+        self.patrol_waypoints_list.setPlaceholderText("Her satıra bir waypoint (x, y)\nÖrnek:\n-5.0, -3.0\n-5.0, 3.0\n5.0, 3.0\n5.0, -3.0")
+        self.patrol_waypoints_list.setMaximumHeight(150)
+        patrol_layout.addWidget(self.patrol_waypoints_list)
+        patrol_group.setLayout(patrol_layout)
+        task_layout.addWidget(patrol_group)
+        self.patrol_group = patrol_group
+        patrol_group.setVisible(False)
+        
+        # Görev tipine göre panel göster/gizle
+        def on_task_type_changed():
+            task_type = self.task_type_group.checkedId()
+            self.goto_group.setVisible(task_type in [0, 2])  # GOTO veya RETURN
+            self.deliver_group.setVisible(task_type == 1)  # DELIVER
+            self.patrol_group.setVisible(task_type == 3)  # PATROL
+        
+        self.task_type_group.buttonClicked.connect(on_task_type_changed)
+        
+        # Öncelik
+        priority_group = QGroupBox("Öncelik")
+        priority_layout = QVBoxLayout()
+        priority_h = QHBoxLayout()
+        priority_h.addWidget(QLabel("Öncelik:"))
+        self.priority_input = QSpinBox()
+        self.priority_input.setMinimum(0)
+        self.priority_input.setMaximum(10)
+        self.priority_input.setValue(0)
+        priority_h.addWidget(self.priority_input)
+        priority_layout.addLayout(priority_h)
+        priority_group.setLayout(priority_layout)
+        task_layout.addWidget(priority_group)
+        
+        # Mouse ile koordinat seçimi butonu
+        select_coord_btn = QPushButton("🖱️ Haritadan Seç")
+        select_coord_btn.setStyleSheet("""
+            QPushButton {
+                background-color: #2196F3;
+                color: white;
+                font-size: 12px;
+                padding: 5px;
+                border-radius: 3px;
+            }
+            QPushButton:hover {
+                background-color: #0b7dda;
+            }
+        """)
+        select_coord_btn.clicked.connect(self._enable_coordinate_selection)
+        task_layout.addWidget(select_coord_btn)
+        self.select_coord_btn = select_coord_btn
+        
+        # Koordinat seçimi modu
+        self.coordinate_selection_mode = False
+        self.coordinate_selection_target = None  # 'goto', 'pickup', 'delivery', 'patrol'
+        
+        # Görev oluştur butonu
+        create_task_btn = QPushButton("✅ Görev Oluştur")
+        create_task_btn.setStyleSheet("""
+            QPushButton {
+                background-color: #4CAF50;
+                color: white;
+                font-size: 14px;
+                font-weight: bold;
+                padding: 10px;
+                border-radius: 5px;
+            }
+            QPushButton:hover {
+                background-color: #45a049;
+            }
+        """)
+        create_task_btn.clicked.connect(self._create_task)
+        task_layout.addWidget(create_task_btn)
+        
+        task_layout.addStretch()
+        
+        return task_panel
+    
+    def _enable_coordinate_selection(self):
+        """Koordinat seçimi modunu etkinleştir"""
+        task_type = self.task_type_group.checkedId()
+        self.coordinate_selection_mode = True
+        self.select_coord_btn.setText("🖱️ Seçim Modu Aktif - Haritaya Tıklayın")
+        self.select_coord_btn.setStyleSheet("""
+            QPushButton {
+                background-color: #FF9800;
+                color: white;
+                font-size: 12px;
+                padding: 5px;
+                border-radius: 3px;
+            }
+        """)
+        
+        # Görev tipine göre hedef belirle
+        if task_type == 0:  # GOTO
+            self.coordinate_selection_target = 'goto'
+        elif task_type == 1:  # DELIVER
+            # Pickup veya delivery hangisi boşsa onu seç
+            if not self.deliver_pickup_x.text():
+                self.coordinate_selection_target = 'pickup'
+            elif not self.deliver_delivery_x.text():
+                self.coordinate_selection_target = 'delivery'
+            else:
+                self.coordinate_selection_target = 'pickup'  # Varsayılan pickup
+        elif task_type == 2:  # RETURN
+            self.coordinate_selection_target = 'goto'
+        elif task_type == 3:  # PATROL
+            self.coordinate_selection_target = 'patrol'
+    
+    def _on_map_click(self, x: float, y: float):
+        """Haritaya tıklandığında çağrılır"""
+        if not self.coordinate_selection_mode:
+            return
+        
+        # Koordinatları ilgili alana yaz
+        if self.coordinate_selection_target == 'goto':
+            self.goto_x_input.setText(f"{x:.2f}")
+            self.goto_y_input.setText(f"{y:.2f}")
+        elif self.coordinate_selection_target == 'pickup':
+            self.deliver_pickup_x.setText(f"{x:.2f}")
+            self.deliver_pickup_y.setText(f"{y:.2f}")
+            # Pickup dolduruldu, bir sonraki delivery olacak
+            self.coordinate_selection_target = 'delivery'
+        elif self.coordinate_selection_target == 'delivery':
+            self.deliver_delivery_x.setText(f"{x:.2f}")
+            self.deliver_delivery_y.setText(f"{y:.2f}")
+        elif self.coordinate_selection_target == 'patrol':
+            # Waypoint listesine ekle
+            current_text = self.patrol_waypoints_list.toPlainText()
+            if current_text and not current_text.endswith('\n'):
+                current_text += '\n'
+            current_text += f"{x:.2f}, {y:.2f}"
+            self.patrol_waypoints_list.setPlainText(current_text)
+        
+        # Seçim modunu kapat
+        self.coordinate_selection_mode = False
+        self.select_coord_btn.setText("🖱️ Haritadan Seç")
+        self.select_coord_btn.setStyleSheet("""
+            QPushButton {
+                background-color: #2196F3;
+                color: white;
+                font-size: 12px;
+                padding: 5px;
+                border-radius: 3px;
+            }
+            QPushButton:hover {
+                background-color: #0b7dda;
+            }
+        """)
+    
+    def _create_task(self):
+        """Görev oluştur"""
+        if not self.create_task_callback:
+            QMessageBox.warning(self, "Hata", "Görev oluşturma callback'i ayarlanmamış!")
+            return
+        
+        task_type = self.task_type_group.checkedId()
+        priority = self.priority_input.value()
+        
+        try:
+            if task_type == 0:  # GOTO
+                x = float(self.goto_x_input.text())
+                y = float(self.goto_y_input.text())
+                self.create_task_callback('goto', {'x': x, 'y': y, 'priority': priority})
+                
+            elif task_type == 1:  # DELIVER
+                pickup_x = float(self.deliver_pickup_x.text())
+                pickup_y = float(self.deliver_pickup_y.text())
+                delivery_x = float(self.deliver_delivery_x.text())
+                delivery_y = float(self.deliver_delivery_y.text())
+                self.create_task_callback('deliver', {
+                    'pickup_x': pickup_x, 'pickup_y': pickup_y,
+                    'delivery_x': delivery_x, 'delivery_y': delivery_y,
+                    'priority': priority
+                })
+                
+            elif task_type == 2:  # RETURN
+                x = float(self.goto_x_input.text())
+                y = float(self.goto_y_input.text())
+                self.create_task_callback('return', {'x': x, 'y': y, 'priority': priority})
+                
+            elif task_type == 3:  # PATROL
+                waypoints_text = self.patrol_waypoints_list.toPlainText()
+                waypoints = []
+                for line in waypoints_text.strip().split('\n'):
+                    line = line.strip()
+                    if line and ',' in line:
+                        parts = line.split(',')
+                        if len(parts) == 2:
+                            try:
+                                wx = float(parts[0].strip())
+                                wy = float(parts[1].strip())
+                                waypoints.append((wx, wy))
+                            except ValueError:
+                                pass
+                
+                if len(waypoints) < 2:
+                    QMessageBox.warning(self, "Hata", "PATROL görevi için en az 2 waypoint gereklidir!")
+                    return
+                
+                self.create_task_callback('patrol', {'waypoints': waypoints, 'priority': priority})
+            
+            QMessageBox.information(self, "Başarılı", "Görev başarıyla oluşturuldu!")
+            
+        except ValueError as e:
+            QMessageBox.warning(self, "Hata", f"Geçersiz koordinat değeri: {e}")
+        except Exception as e:
+            QMessageBox.critical(self, "Hata", f"Görev oluşturulurken hata: {e}")
+    
     def set_callbacks(self, start_callback: Callable = None, 
                      pause_callback: Callable = None,
                      stop_callback: Callable = None,
-                     update_callback: Callable = None):
+                     update_callback: Callable = None,
+                     create_task_callback: Callable = None,
+                     get_tasks_callback: Callable = None):
         """Simülasyon kontrol callback'lerini ayarla"""
         self.start_callback = start_callback
         self.pause_callback = pause_callback
         self.stop_callback = stop_callback
         self.update_callback = update_callback
+        self.create_task_callback = create_task_callback
+        self.get_tasks_callback = get_tasks_callback
+        
+        # Harita click callback'ini bağla
+        if create_task_callback:
+            self.canvas.set_click_callback(self._on_map_click)
+    
+    def update_task_list(self, tasks: list = None):
+        """Görev listesini güncelle"""
+        if tasks is None:
+            if self.get_tasks_callback:
+                tasks = self.get_tasks_callback()
+            else:
+                return
+        
+        if not tasks:
+            self.task_list_widget.setPlainText("Henüz görev yok. Görev atama panelinden görev oluşturabilirsiniz.")
+            return
+        
+        task_text = "═══════════════════════════════════════\n"
+        task_text += f"📋 GÖREV LİSTESİ ({len(tasks)} görev)\n"
+        task_text += "═══════════════════════════════════════\n\n"
+        
+        for i, task in enumerate(tasks, 1):
+            status_icon = "⏳" if task.status.value == "pending" else "▶️" if task.status.value == "in_progress" else "✓" if task.status.value == "completed" else "❌"
+            status_text = {"pending": "Bekliyor", "in_progress": "İşleniyor", "completed": "Tamamlandı", "failed": "Başarısız"}.get(task.status.value, task.status.value)
+            
+            task_text += f"{i}. {status_icon} [{task.task_id}] {task.task_type.value.upper()} - Öncelik: {task.priority}\n"
+            task_text += f"   Durum: {status_text}\n"
+            
+            if task.task_type.value == "goto":
+                task_text += f"   Hedef: ({task.target_position[0]:.2f}, {task.target_position[1]:.2f})\n"
+            elif task.task_type.value == "deliver":
+                task_text += f"   Pickup: ({task.pickup_position[0]:.2f}, {task.pickup_position[1]:.2f})\n"
+                task_text += f"   Delivery: ({task.delivery_position[0]:.2f}, {task.delivery_position[1]:.2f})\n"
+            elif task.task_type.value == "return":
+                task_text += f"   Hedef: ({task.target_position[0]:.2f}, {task.target_position[1]:.2f})\n"
+                if task.return_position:
+                    task_text += f"   Dönüş: ({task.return_position[0]:.2f}, {task.return_position[1]:.2f})\n"
+            elif task.task_type.value == "patrol":
+                task_text += f"   Waypoint Sayısı: {len(task.waypoints)}\n"
+            
+            task_text += "\n"
+        
+        self.task_list_widget.setPlainText(task_text)
+    
+    def update_task_goals_on_map(self):
+        """Haritada görev hedeflerini güncelle"""
+        if not self.get_tasks_callback:
+            return
+        
+        tasks = self.get_tasks_callback()
+        task_goals = set()
+        
+        for task in tasks:
+            if task.task_type.value == "goto":
+                grid_x, grid_y = self.canvas.world_to_grid(task.target_position[0], task.target_position[1])
+                task_goals.add((grid_x, grid_y))
+            elif task.task_type.value == "deliver":
+                # Pickup ve delivery pozisyonları
+                pickup_grid = self.canvas.world_to_grid(task.pickup_position[0], task.pickup_position[1])
+                delivery_grid = self.canvas.world_to_grid(task.delivery_position[0], task.delivery_position[1])
+                task_goals.add(pickup_grid)
+                task_goals.add(delivery_grid)
+            elif task.task_type.value == "return":
+                # Hedef pozisyonu
+                dest_grid = self.canvas.world_to_grid(task.target_position[0], task.target_position[1])
+                task_goals.add(dest_grid)
+            elif task.task_type.value == "patrol":
+                # Tüm waypoint'ler
+                for waypoint in task.waypoints:
+                    wp_grid = self.canvas.world_to_grid(waypoint[0], waypoint[1])
+                    task_goals.add(wp_grid)
+        
+        # Haritayı güncelle
+        self.canvas.task_goals = task_goals
+        self.canvas.update()
     
     def on_start_clicked(self):
         """Başlatma butonu tıklandığında"""
@@ -620,12 +1167,19 @@ class MapVisualizer(QMainWindow):
                    alt_goal_grid: Tuple = None, debug_info: Dict = None,
                    removed_cells: set = None, lidar_points: List = None,
                    robot_position: Tuple = None, robot_orientation: float = None,
-                   lidar_scanning_angle: float = None, lidar_max_range: float = None):
+                   lidar_scanning_angle: float = None, lidar_max_range: float = None,
+                   task_goals: set = None):
         """Haritayı güncelle"""
         try:
+            # Görev hedeflerini güncelle
+            if task_goals is None:
+                self.update_task_goals_on_map()
+                task_goals = self.canvas.task_goals
+            
             self.canvas.update_map(obstacle_map, start_grid, goal_grid, 
                                   path_grids, robot_id, status_text, alt_goal_grid, debug_info, removed_cells,
-                                  lidar_points, robot_position, robot_orientation, lidar_scanning_angle, lidar_max_range)
+                                  lidar_points, robot_position, robot_orientation, lidar_scanning_angle, lidar_max_range,
+                                  task_goals=task_goals)
             
             # Debug bilgilerini göster (sadece DEBUG_MODE aktifse)
             if debug_info and DEBUG_MODE and self.debug_text:

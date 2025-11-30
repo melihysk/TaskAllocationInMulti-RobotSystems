@@ -46,9 +46,9 @@ class TaskType(Enum):
     Diğerleri gelecek geliştirmeler için placeholder
     """
     GOTO = "goto"                 # Belirli bir (x, y) koordinatına git
-    PATROL = "patrol"             # Belirli waypoint'ler arasında devriye gez (gelecek özellik)
-    DELIVER = "deliver"           # Bir objeyi A noktasından B noktasına taşı (gelecek özellik)
-    EXPLORE = "explore"           # Bilinmeyen alanı keşfet ve haritala (gelecek özellik)
+    PATROL = "patrol"             # Belirli waypoint'ler arasında devriye gez
+    DELIVER = "deliver"           # Bir objeyi A noktasından B noktasına taşı
+    RETURN = "return"             # Bir yere gidip başlangıç noktasına geri dön
 
 
 # ========================

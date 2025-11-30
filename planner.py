@@ -8,6 +8,12 @@ import heapq
 from collections import defaultdict
 from typing import List, Tuple, Optional
 
+# Constants
+try:
+    from constants import OBSTACLE_REMOVAL_ANGLE
+except ImportError:
+    OBSTACLE_REMOVAL_ANGLE = 180  # Default value
+
 # GUI görselleştirme
 try:
     from map_visualizer import update_map_display
@@ -30,7 +36,8 @@ class AStarPlanner:
         self.obstacle_map = defaultdict(bool)
         
         # Kaldırılan hücreleri takip et (mor renkte göstermek için)
-        self.removed_cells = set()  # {(grid_x, grid_y), ...}
+        # Sadece son eklenen mor noktalar görünsün - öncekiler görünmesin
+        self.removed_cells = set()  # {(grid_x, grid_y), ...} - sadece son batch
         
         # Debug istatistikleri
         self.debug_stats = {
@@ -164,14 +171,16 @@ class AStarPlanner:
             robot_orientation: Robot yönü (radyan, z ekseni etrafında)
             lidar_points: LIDAR ile tespit edilen noktalar [(x, y, z), ...]
             max_range: LIDAR maksimum menzili (metre)
-            lidar_horizontal_angle: LIDAR görüş açısı (derece)
+            lidar_horizontal_angle: LIDAR görüş açısı (derece) - kullanılmıyor, OBSTACLE_REMOVAL_ANGLE kullanılıyor
             obstacle_radius: Engel yarıçapı (metre) - LIDAR_OBSTACLE_RADIUS ile aynı olmalı
         
         Returns:
             Silinen engel sayısı
         """
+        # Sadece son eklenen mor noktalar görünsün - öncekileri temizle
+        self.removed_cells.clear()
 
-        obstacle_radius *= 2
+        obstacle_radius *= 3
         
         removed_count = 0
         
@@ -184,9 +193,9 @@ class AStarPlanner:
         # LIDAR noktalarını 2D'ye çevir (sadece x, y)
         lidar_2d_points = [(p[0], p[1]) for p in lidar_points]
         
-        # LIDAR görüş açısını radyana çevir
-        lidar_angle_rad = math.radians(lidar_horizontal_angle)
-        half_angle = lidar_angle_rad / 2
+        # Engel kaldırma açısını radyana çevir (sabit değer kullan)
+        removal_angle_rad = math.radians(OBSTACLE_REMOVAL_ANGLE)
+        half_angle = removal_angle_rad / 2
         
         # Robot merkezinden max_range içindeki tüm grid hücrelerini kontrol et
         for dx in range(-cells_in_range, cells_in_range + 1):
@@ -314,7 +323,9 @@ class AStarPlanner:
                   path: List[Tuple[float, float]] = None,
                   robot_id: str = "Robot",
                   alt_goal_x: float = None, alt_goal_y: float = None,
-                  iteration: int = 0):
+                  iteration: int = 0, lidar_points: List = None,
+                  robot_orientation: float = None, lidar_scanning_angle: float = None,
+                  lidar_max_range: float = None):
         """
         Haritayı GUI penceresinde göster (PyQt5)
         
@@ -381,7 +392,27 @@ class AStarPlanner:
         # removed_cells'i None yerine boş set yap (hata önleme)
         removed_cells_to_send = self.removed_cells if self.removed_cells else set()
         
-        # GUI'ye gönder (kaldırılan hücreleri de gönder)
+        # Lidar verilerini hazırla
+        lidar_2d_points = None
+        if lidar_points:
+            # Lidar noktalarını 2D'ye çevir (sadece x, y)
+            lidar_2d_points = [(p[0], p[1]) if len(p) >= 2 else p for p in lidar_points]
+        
+        robot_position = None
+        if start_x is not None and start_y is not None:
+            robot_position = (start_x, start_y)
+        
+        # Lidar tarama açısı ve menzil için constants'tan al
+        try:
+            from constants import LIDAR_HORIZONTAL_ANGLE, LIDAR_MAX_RANGE
+        except ImportError:
+            LIDAR_HORIZONTAL_ANGLE = 180
+            LIDAR_MAX_RANGE = 2.0
+        
+        lidar_angle = lidar_scanning_angle if lidar_scanning_angle is not None else LIDAR_HORIZONTAL_ANGLE
+        lidar_range = lidar_max_range if lidar_max_range is not None else LIDAR_MAX_RANGE
+        
+        # GUI'ye gönder (kaldırılan hücreleri ve lidar verilerini de gönder)
         if GUI_AVAILABLE:
             try:
                 update_map_display(
@@ -393,7 +424,12 @@ class AStarPlanner:
                     status_text,
                     alt_goal_grid,
                     debug_info,
-                    removed_cells=removed_cells_to_send
+                    removed_cells=removed_cells_to_send,
+                    lidar_points=lidar_2d_points,
+                    robot_position=robot_position,
+                    robot_orientation=robot_orientation,
+                    lidar_scanning_angle=lidar_angle,
+                    lidar_max_range=lidar_range
                 )
             except Exception as e:
                 print(f"⚠ GUI güncelleme hatası: {e}")

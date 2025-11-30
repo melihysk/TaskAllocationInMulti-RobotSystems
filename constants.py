@@ -146,7 +146,15 @@ LIDAR_MIN_DISTANCE = 0.10
 #   - Daha büyük = daha güvenli ama hatalı alarm artabilir
 #   - 0.15 = sadece 1 grid hücresi işaretler (GRID_RESOLUTION=0.2 için)
 #   - Önerilen: GRID_RESOLUTION'un yarısı ile eşit arası
-LIDAR_OBSTACLE_RADIUS = 0.1
+LIDAR_OBSTACLE_RADIUS = 0.3
+
+# OBSTACLE_REMOVAL_ANGLE: Robotun engelleri kaldırırken kullanacağı açı (derece)
+#   - LIDAR'ın tarama açısından farklı olabilir
+#   - Sadece bu açı içindeki engeller kaldırılır
+#   - Daha küçük = daha dar alan kontrol edilir (daha hızlı)
+#   - Daha büyük = daha geniş alan kontrol edilir (daha yavaş)
+#   - Önerilen: LIDAR_HORIZONTAL_ANGLE ile aynı veya daha küçük
+OBSTACLE_REMOVAL_ANGLE = 90
 
 # SENSOR_SAFETY_DISTANCE: Sensör tabanlı güvenlik mesafesi (metre)
 #   - Robot bu mesafeden daha yakın engel tespit ederse yavaşlar/durur
@@ -191,7 +199,7 @@ STUCK_THRESHOLD_TIME = 10.0
 #   - Daha düşük = daha yavaş ama daha hassas kontrol
 #   - Robot modelinin motor kapasitesine göre ayarlayın
 #   - Pioneer P3DX için önerilen: 0.5-1.5 rad/s
-BASE_SPEED = 0.9
+BASE_SPEED = 0.6
 
 # TURN_SPEED_FACTOR: Dönüş hassasiyeti çarpanı
 #   - Açı farkı ile çarpılarak dönüş hızı hesaplanır
@@ -199,7 +207,20 @@ BASE_SPEED = 0.9
 #   - Düşük değer = yumuşak/yavaş dönüşler (hedefe geç varır)
 #   - PID kontrolörün P (proportional) kazancı gibi çalışır
 #   - Önerilen: 0.8-2.0 arası (robotun dönüş dinamiğine göre)
-TURN_SPEED_FACTOR = 1.1
+TURN_SPEED_FACTOR = 0.5
+
+# MAX_TURN_SPEED: Maksimum dönüş hızı (radyan/saniye)
+#   - Robotun dönüş hızı bu değeri aşamaz (salınım önleme)
+#   - Çok yüksek = keskin dönüşler, salınım riski
+#   - Çok düşük = çok yavaş dönüşler
+#   - Önerilen: 1.0-2.0 rad/s (yumuşak dönüşler için)
+MAX_TURN_SPEED = 1.2
+
+# MIN_ANGLE_FOR_FULL_SPEED: Tam hız için minimum açı toleransı (radyan)
+#   - Açı farkı bu değerden küçükse robot tam hızla ilerler
+#   - Büyük açı farklarında ileri hız azaltılır (dönüş öncelikli)
+#   - Önerilen: 0.1-0.3 radyan (yaklaşık 6-17 derece)
+MIN_ANGLE_FOR_FULL_SPEED = 0.15
 
 # MAX_SPEED: Motorlara gönderilebilecek maksimum hız (radyan/saniye)
 #   - Güvenlik limiti - motorlar bu hızı aşamaz
@@ -258,7 +279,7 @@ DEBUG_INTERVAL = 100
 #   - Çok seyrek = harita güncel görünmez
 #   - PyQt5 event loop işleme zamanı da gerekir
 #   - Önerilen: 5-20 adım (görsel akıcılık için)
-MAP_UPDATE_INTERVAL = 10
+MAP_UPDATE_INTERVAL = 3  # Her adımda GUI güncelle (daha akıcı görüntü)
 
 # GUI Pencere ayarları
 # -------------------
@@ -295,7 +316,7 @@ GUI_WINDOW_POS_Y = 50
 #   - False: Normal mod, simülasyon sürekli çalışır
 #   - Engel ekleme/kaldırma işlemlerini detaylı incelemek için kullanılır
 #   - Önerilen: Sorun giderme için True, normal kullanım için False
-DEBUG_MODE = True
+DEBUG_MODE = False
 
 # DEBUG_PAUSE_ON_ITERATION: Debug modunda her iterasyonda duraklat
 #   - True: Her iterasyonda simülasyon otomatik duraklatılır

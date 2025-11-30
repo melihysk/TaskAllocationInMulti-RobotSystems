@@ -4,13 +4,25 @@ Map Visualization Module - PyQt5 GUI
 """
 
 import sys
+import math
 from PyQt5.QtWidgets import (QApplication, QMainWindow, QWidget, QVBoxLayout, 
                              QHBoxLayout, QLabel, QPushButton, QTextEdit, QSplitter)
-from PyQt5.QtGui import QPainter, QColor, QPen, QBrush, QFont
-from PyQt5.QtCore import Qt, QRectF, QTimer
+from PyQt5.QtGui import QPainter, QColor, QPen, QBrush, QFont, QPolygonF
+from PyQt5.QtCore import Qt, QRectF, QTimer, QPointF
 from typing import List, Tuple, Optional, Dict, Callable
 import threading
 from datetime import datetime
+
+# Grid parametrelerini al
+try:
+    from constants import GRID_RESOLUTION, GRID_OFFSET_X, GRID_OFFSET_Y, LIDAR_HORIZONTAL_ANGLE, LIDAR_MAX_RANGE, DEBUG_MODE
+except ImportError:
+    GRID_RESOLUTION = 0.2
+    GRID_OFFSET_X = -7.5
+    GRID_OFFSET_Y = -7.5
+    LIDAR_HORIZONTAL_ANGLE = 180
+    LIDAR_MAX_RANGE = 2.0
+    DEBUG_MODE = False
 
 
 class MapCanvas(QWidget):
@@ -31,6 +43,13 @@ class MapCanvas(QWidget):
         self.robot_id = "Robot"
         self.status_text = ""
         
+        # Lidar verileri
+        self.lidar_points = []  # [(x, y), ...] - dünya koordinatları
+        self.robot_position = None  # (x, y) - dünya koordinatları
+        self.robot_orientation = 0.0  # radyan
+        self.lidar_scanning_angle = 180.0  # derece
+        self.lidar_max_range = 2.0  # metre
+        
         # Debug bilgileri
         self.debug_info = {
             'obstacles_added': 0,
@@ -44,6 +63,11 @@ class MapCanvas(QWidget):
         # Görsel ayarlar - dinamik olarak hesaplanacak
         self.cell_size = 8  # Başlangıç değeri
         
+        # Grid parametreleri (koordinat dönüşümü için)
+        self.grid_resolution = GRID_RESOLUTION
+        self.grid_offset_x = GRID_OFFSET_X
+        self.grid_offset_y = GRID_OFFSET_Y
+        
         # Minimum boyut ayarla (çok küçülmesin)
         self.setMinimumSize(400, 400)
         
@@ -56,12 +80,16 @@ class MapCanvas(QWidget):
         self.color_goal = QColor(100, 255, 100)       # Yeşil - hedef
         self.color_alt_goal = QColor(255, 165, 0)     # Turuncu - alternatif hedef
         self.color_grid = QColor(200, 200, 200)       # Grid çizgileri
+        self.color_lidar_point = QColor(0, 50, 150)   # Koyu mavi - lidar noktaları
+        self.color_lidar_area = QColor(255, 255, 200) # Açık sarı - lidar tarama alanı
         
     def update_map(self, obstacle_map: Dict, start_grid: Tuple = None, 
                    goal_grid: Tuple = None, path_grids: set = None,
                    robot_id: str = "Robot", status_text: str = "",
                    alt_goal_grid: Tuple = None, debug_info: Dict = None,
-                   removed_cells: set = None):
+                   removed_cells: set = None, lidar_points: List = None,
+                   robot_position: Tuple = None, robot_orientation: float = None,
+                   lidar_scanning_angle: float = None, lidar_max_range: float = None):
         """Harita verilerini güncelle"""
         self.obstacle_map = obstacle_map
         self.removed_cells = removed_cells if removed_cells else set()
@@ -72,12 +100,79 @@ class MapCanvas(QWidget):
         self.robot_id = robot_id
         self.status_text = status_text
         
+        # Lidar verilerini güncelle
+        if lidar_points is not None:
+            self.lidar_points = lidar_points
+        if robot_position is not None:
+            self.robot_position = robot_position
+        if robot_orientation is not None:
+            self.robot_orientation = robot_orientation
+        if lidar_scanning_angle is not None:
+            self.lidar_scanning_angle = lidar_scanning_angle
+        if lidar_max_range is not None:
+            self.lidar_max_range = lidar_max_range
+        
         # Debug bilgilerini güncelle
         if debug_info:
             self.debug_info.update(debug_info)
             self.debug_info['total_obstacles'] = sum(1 for v in obstacle_map.values() if v)
         
         self.update()  # Yeniden çiz
+    
+    def world_to_screen(self, world_x: float, world_y: float, offset_x: float, offset_y: float, cell_size: float) -> Tuple[float, float]:
+        """Dünya koordinatlarını ekran koordinatlarına çevir"""
+        # Grid koordinatlarına çevir
+        grid_x = (world_x - self.grid_offset_x) / self.grid_resolution
+        grid_y = (world_y - self.grid_offset_y) / self.grid_resolution
+        
+        # Ekran koordinatlarına çevir (Y ekseni ters)
+        screen_x = offset_x + grid_x * cell_size
+        screen_y = offset_y + (self.grid_size_y - 1 - grid_y) * cell_size
+        
+        return screen_x, screen_y
+    
+    def grid_to_world(self, grid_x: int, grid_y: int) -> Tuple[float, float]:
+        """Grid koordinatlarını dünya koordinatlarına çevir (hücre merkezi)"""
+        world_x = grid_x * self.grid_resolution + self.grid_offset_x + self.grid_resolution / 2
+        world_y = grid_y * self.grid_resolution + self.grid_offset_y + self.grid_resolution / 2
+        return world_x, world_y
+    
+    def is_cell_in_lidar_area(self, grid_x: int, grid_y: int) -> bool:
+        """Grid hücresinin lidar tarama alanı içinde olup olmadığını kontrol et"""
+        if not self.robot_position or self.robot_orientation is None:
+            return False
+        
+        robot_x, robot_y = self.robot_position
+        robot_orient = self.robot_orientation
+        
+        # Hücre merkezini dünya koordinatlarına çevir
+        cell_world_x, cell_world_y = self.grid_to_world(grid_x, grid_y)
+        
+        # Robottan hücreye olan mesafe ve açı
+        dx = cell_world_x - robot_x
+        dy = cell_world_y - robot_y
+        distance = math.sqrt(dx*dx + dy*dy)
+        
+        # Lidar menzili kontrolü
+        max_range = self.lidar_max_range if self.lidar_max_range else LIDAR_MAX_RANGE
+        if distance > max_range:
+            return False
+        
+        # Açı kontrolü
+        angle_to_cell = math.atan2(dy, dx)
+        angle_diff = angle_to_cell - robot_orient
+        
+        # Açı farkını [-pi, pi] aralığına normalize et
+        while angle_diff > math.pi:
+            angle_diff -= 2 * math.pi
+        while angle_diff < -math.pi:
+            angle_diff += 2 * math.pi
+        
+        # Lidar tarama açısını kontrol et
+        scanning_angle_deg = self.lidar_scanning_angle if self.lidar_scanning_angle else LIDAR_HORIZONTAL_ANGLE
+        half_angle_rad = math.radians(scanning_angle_deg / 2)
+        
+        return abs(angle_diff) <= half_angle_rad
     
     def paintEvent(self, event):
         """Haritayı çiz"""
@@ -109,7 +204,7 @@ class MapCanvas(QWidget):
         if self.cell_size < 1:
             self.cell_size = 1  # Minimum 1 piksel
         
-        # Grid hücreleri çiz
+        # 1. Grid hücreleri çiz (önce grid çizilir)
         for y in range(self.grid_size_y):
             for x in range(self.grid_size_x):
                 grid_coord = (x, y)
@@ -141,10 +236,43 @@ class MapCanvas(QWidget):
                     painter.setBrush(QBrush(self.color_obstacle))
                     painter.setPen(QPen(Qt.black, 0.5))
                 else:
-                    painter.setBrush(QBrush(self.color_empty))
-                    painter.setPen(QPen(self.color_grid, 0.3))
+                    # Boş hücre - lidar tarama alanı içinde mi kontrol et
+                    if self.is_cell_in_lidar_area(x, y):
+                        # Lidar tarama alanı içinde - açık sarı renk
+                        painter.setBrush(QBrush(self.color_lidar_area))
+                        painter.setPen(QPen(self.color_grid, 0.3))
+                    else:
+                        # Normal boş hücre
+                        painter.setBrush(QBrush(self.color_empty))
+                        painter.setPen(QPen(self.color_grid, 0.3))
                 
                 painter.drawRect(rect)
+        
+        # 2. Lidar noktalarını çiz (koyu mavi, grid hücresinden küçük)
+        if self.lidar_points:
+            # Lidar nokta boyutu - grid hücresinden küçük olmalı
+            lidar_point_size = max(1, self.cell_size * 0.4)  # Grid hücresinin %40'ı (daha belirgin)
+            
+            painter.setBrush(QBrush(self.color_lidar_point))
+            painter.setPen(QPen(self.color_lidar_point, 1))
+            
+            for lidar_point in self.lidar_points:
+                # Lidar noktası (x, y) veya (x, y, z) formatında olabilir
+                if len(lidar_point) >= 2:
+                    world_x = lidar_point[0]
+                    world_y = lidar_point[1]
+                    
+                    # Ekran koordinatlarına çevir
+                    screen_x, screen_y = self.world_to_screen(world_x, world_y, offset_x, offset_y, self.cell_size)
+                    
+                    # Küçük daire çiz
+                    point_rect = QRectF(
+                        screen_x - lidar_point_size / 2,
+                        screen_y - lidar_point_size / 2,
+                        lidar_point_size,
+                        lidar_point_size
+                    )
+                    painter.drawEllipse(point_rect)
         
         # Çerçeve
         painter.setPen(QPen(Qt.black, 2))
@@ -237,7 +365,7 @@ class MapVisualizer(QMainWindow):
         main_layout = QVBoxLayout()
         central_widget.setLayout(main_layout)
         
-        # Splitter: Harita ve Debug paneli yan yana
+        # Splitter: Harita ve Debug paneli yan yana (sadece DEBUG_MODE aktifse)
         splitter = QSplitter(Qt.Horizontal)
         main_layout.addWidget(splitter)
         
@@ -245,34 +373,41 @@ class MapVisualizer(QMainWindow):
         self.canvas = MapCanvas(grid_size_x, grid_size_y)
         splitter.addWidget(self.canvas)
         
-        # Debug paneli
-        debug_panel = QWidget()
-        debug_layout = QVBoxLayout()
-        debug_panel.setLayout(debug_layout)
-        debug_panel.setMaximumWidth(350)
-        debug_panel.setMinimumWidth(300)
-        
-        # Debug başlık
-        debug_title = QLabel("🔍 Debug Paneli - Engel İşlemleri")
-        debug_title.setFont(QFont('Arial', 12, QFont.Bold))
-        debug_title.setStyleSheet("background-color: #2196F3; color: white; padding: 5px; border-radius: 3px;")
-        debug_layout.addWidget(debug_title)
-        
-        # Debug text area
-        self.debug_text = QTextEdit()
-        self.debug_text.setReadOnly(True)
-        self.debug_text.setFont(QFont('Courier', 9))
-        self.debug_text.setStyleSheet("""
-            QTextEdit {
-                background-color: #f5f5f5;
-                border: 1px solid #ccc;
-                border-radius: 3px;
-            }
-        """)
-        debug_layout.addWidget(self.debug_text)
-        
-        splitter.addWidget(debug_panel)
-        splitter.setSizes([700, 300])  # Harita 700px, Debug 300px
+        # Debug paneli (sadece DEBUG_MODE = True ise göster)
+        self.debug_panel = None
+        self.debug_text = None
+        if DEBUG_MODE:
+            debug_panel = QWidget()
+            debug_layout = QVBoxLayout()
+            debug_panel.setLayout(debug_layout)
+            debug_panel.setMaximumWidth(350)
+            debug_panel.setMinimumWidth(300)
+            
+            # Debug başlık
+            debug_title = QLabel("🔍 Debug Paneli - Engel İşlemleri")
+            debug_title.setFont(QFont('Arial', 12, QFont.Bold))
+            debug_title.setStyleSheet("background-color: #2196F3; color: white; padding: 5px; border-radius: 3px;")
+            debug_layout.addWidget(debug_title)
+            
+            # Debug text area
+            self.debug_text = QTextEdit()
+            self.debug_text.setReadOnly(True)
+            self.debug_text.setFont(QFont('Courier', 9))
+            self.debug_text.setStyleSheet("""
+                QTextEdit {
+                    background-color: #f5f5f5;
+                    border: 1px solid #ccc;
+                    border-radius: 3px;
+                }
+            """)
+            debug_layout.addWidget(self.debug_text)
+            
+            splitter.addWidget(debug_panel)
+            self.debug_panel = debug_panel
+            splitter.setSizes([700, 300])  # Harita 700px, Debug 300px
+        else:
+            # DEBUG_MODE kapalıysa sadece harita göster
+            splitter.setSizes([1000])  # Sadece harita, tam genişlik
         
         # Butonlar için horizontal layout
         button_layout = QHBoxLayout()
@@ -350,9 +485,12 @@ class MapVisualizer(QMainWindow):
         
         main_layout.addLayout(button_layout)
         
-        # Başlangıç pencere boyutu (debug paneli için daha geniş)
+        # Başlangıç pencere boyutu (debug paneli için daha geniş, sadece DEBUG_MODE aktifse)
         if initial_width is None:
-            initial_width = min(1200, grid_size_x * 8 + 450)  # Debug paneli için +300px
+            if DEBUG_MODE:
+                initial_width = min(1200, grid_size_x * 8 + 450)  # Debug paneli için +300px
+            else:
+                initial_width = min(900, grid_size_x * 8 + 150)  # Sadece harita için
         if initial_height is None:
             initial_height = min(900, grid_size_y * 8 + 250)  # Butonlar için ekstra yükseklik
         
@@ -480,14 +618,17 @@ class MapVisualizer(QMainWindow):
                    goal_grid: Tuple = None, path_grids: set = None,
                    robot_id: str = "Robot", status_text: str = "",
                    alt_goal_grid: Tuple = None, debug_info: Dict = None,
-                   removed_cells: set = None):
+                   removed_cells: set = None, lidar_points: List = None,
+                   robot_position: Tuple = None, robot_orientation: float = None,
+                   lidar_scanning_angle: float = None, lidar_max_range: float = None):
         """Haritayı güncelle"""
         try:
             self.canvas.update_map(obstacle_map, start_grid, goal_grid, 
-                                  path_grids, robot_id, status_text, alt_goal_grid, debug_info, removed_cells)
+                                  path_grids, robot_id, status_text, alt_goal_grid, debug_info, removed_cells,
+                                  lidar_points, robot_position, robot_orientation, lidar_scanning_angle, lidar_max_range)
             
-            # Debug bilgilerini göster
-            if debug_info:
+            # Debug bilgilerini göster (sadece DEBUG_MODE aktifse)
+            if debug_info and DEBUG_MODE and self.debug_text:
                 self.update_debug_panel(debug_info)
         except Exception as e:
             print(f"⚠ GUI canvas güncelleme hatası: {e}")
@@ -618,7 +759,9 @@ def update_map_display(obstacle_map: Dict, start_grid: Tuple = None,
                        goal_grid: Tuple = None, path_grids: set = None,
                        robot_id: str = "Robot", status_text: str = "",
                        alt_goal_grid: Tuple = None, debug_info: Dict = None,
-                       removed_cells: set = None):
+                       removed_cells: set = None, lidar_points: List = None,
+                       robot_position: Tuple = None, robot_orientation: float = None,
+                       lidar_scanning_angle: float = None, lidar_max_range: float = None):
     """
     Harita görünümünü güncelle
     
@@ -632,6 +775,11 @@ def update_map_display(obstacle_map: Dict, start_grid: Tuple = None,
         alt_goal_grid: Alternatif hedef grid pozisyonu (x, y) - turuncu
         debug_info: Debug bilgileri (engel ekleme/kaldırma istatistikleri)
         removed_cells: Kaldırılan hücreler set{(x,y), ...} - mor renkte gösterilecek
+        lidar_points: Lidar noktaları [(x, y) veya (x, y, z), ...]
+        robot_position: Robot pozisyonu (x, y) - dünya koordinatları
+        robot_orientation: Robot yönü (radyan)
+        lidar_scanning_angle: Lidar tarama açısı (derece)
+        lidar_max_range: Lidar maksimum menzili (metre)
     """
     global _visualizer_window
     
@@ -639,7 +787,8 @@ def update_map_display(obstacle_map: Dict, start_grid: Tuple = None,
         try:
             _visualizer_window.update_map(
                 obstacle_map, start_grid, goal_grid, 
-                path_grids, robot_id, status_text, alt_goal_grid, debug_info, removed_cells
+                path_grids, robot_id, status_text, alt_goal_grid, debug_info, removed_cells,
+                lidar_points, robot_position, robot_orientation, lidar_scanning_angle, lidar_max_range
             )
             
             # Qt event loop'u işle

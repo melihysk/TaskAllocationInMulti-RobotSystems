@@ -9,7 +9,7 @@ import time
 from typing import Tuple, Optional, List, Dict
 from constants import (
     RobotStatus, TaskStatus, 
-    BASE_SPEED, TURN_SPEED_FACTOR, MAX_SPEED, SLOW_SPEED,
+    BASE_SPEED, TURN_SPEED_FACTOR, MAX_SPEED, SLOW_SPEED, MAX_TURN_SPEED, MIN_ANGLE_FOR_FULL_SPEED,
     WAYPOINT_THRESHOLD, GOAL_THRESHOLD,
     LIDAR_HORIZONTAL_ANGLE, LIDAR_SCANNING_DENSITY, LIDAR_SAMPLE_RATE, LIDAR_MAX_RANGE,
     LIDAR_OBSTACLE_RADIUS, LIDAR_MIN_DISTANCE, SENSOR_SAFETY_DISTANCE,
@@ -59,7 +59,7 @@ class Robot:
         
         # LIDAR tarama sayacı (performans için throttling)
         self.lidar_scan_counter = 0
-        self.lidar_scan_interval = 20  # Her 20 adımda bir tam LIDAR taraması
+        self.lidar_scan_interval = 3  # Her adımda LIDAR taraması (daha sık güncelleme)  
         
         # CoppeliaSim handles
         try:
@@ -201,7 +201,10 @@ class Robot:
     
     def update_map_with_lidar(self, show_map: bool = False):
         """LIDAR verilerini kullanarak haritayı güncelle"""
-        obstacles = self.detect_obstacles_from_lidar()
+        # ÖNEMLİ: Engel kaldırma işlemi için mutlaka güncel LIDAR taraması gerekli
+        # Bu yüzden önce mutlaka güncel LIDAR taraması yap
+        # force_scan=True ile her zaman tarama yapılır (lidar_scan_interval kontrolü atlanır)
+        obstacles = self.detect_obstacles_from_lidar(force_scan=True)
         
         # ÖNCE: LIDAR menzilindeki mevcut engelleri kontrol et ve yoksa sil
         # SADECE LIDAR'ın görüş açısı içindeki engelleri kontrol et
@@ -210,7 +213,7 @@ class Robot:
         removed_count = self.planner.check_and_remove_obstacles_in_range(
             robot_x, robot_y,
             robot_orientation,  # Robot yönü
-            self.last_lidar_points, 
+            self.last_lidar_points,  # Güncel LIDAR verileri
             LIDAR_MAX_RANGE,
             LIDAR_HORIZONTAL_ANGLE,  # LIDAR görüş açısı
             obstacle_radius=LIDAR_OBSTACLE_RADIUS  # Engel yarıçapı - ekleme ve kaldırma için aynı değer
@@ -358,7 +361,11 @@ class Robot:
                     robot_x, robot_y, target_x, target_y, 
                     self.current_path, 
                     f"{self.robot_id} {status_suffix}",
-                    alt_goal_x=alt_x, alt_goal_y=alt_y
+                    alt_goal_x=alt_x, alt_goal_y=alt_y,
+                    lidar_points=self.last_lidar_points,
+                    robot_orientation=robot_orientation,
+                    lidar_scanning_angle=LIDAR_HORIZONTAL_ANGLE,
+                    lidar_max_range=LIDAR_MAX_RANGE
                 )
     
     def has_close_obstacle(self) -> bool:
@@ -653,14 +660,28 @@ class Robot:
         while angle_diff < -math.pi:
             angle_diff += 2 * math.pi
         
+        # Yumuşak dönüş kontrolü: Dönüş hızını sınırla ve salınımı önle
         turn_speed = angle_diff * TURN_SPEED_FACTOR
         
+        # Maksimum dönüş hızı sınırı (salınım önleme)
+        turn_speed = max(-MAX_TURN_SPEED, min(MAX_TURN_SPEED, turn_speed))
+        
+        # Büyük açı farklarında ileri hızı azalt (dönüş öncelikli)
+        abs_angle_diff = abs(angle_diff)
+        if abs_angle_diff > MIN_ANGLE_FOR_FULL_SPEED:
+            # Açı farkı büyükse ileri hızı azalt (dönüşe odaklan)
+            # Açı farkı arttıkça ileri hız azalır
+            speed_reduction = min(0.7, abs_angle_diff / (math.pi / 2))  # Maksimum %70 azalma
+            base_speed = BASE_SPEED * (1.0 - speed_reduction * 0.5)  # En fazla %50 azalt
+        else:
+            # Küçük açı farklarında tam hız
+            base_speed = BASE_SPEED
+        
         # Yakın engel varsa yavaşla
-        base_speed = BASE_SPEED
         if self.has_close_obstacle():
             min_dist = self.get_min_lidar_distance()
             if min_dist < SENSOR_SAFETY_DISTANCE:
-                base_speed = SLOW_SPEED
+                base_speed = min(base_speed, SLOW_SPEED)
         
         left_speed = base_speed - turn_speed
         right_speed = base_speed + turn_speed

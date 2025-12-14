@@ -700,10 +700,10 @@ class MapVisualizer(QMainWindow):
         task_type_layout = QVBoxLayout()
         self.task_type_group = QButtonGroup()
         
-        self.task_goto_radio = QRadioButton("GOTO - Belirli noktaya git")
+        self.task_goto_radio = QRadioButton("GOTO - Seçilen noktaya git")
         self.task_deliver_radio = QRadioButton("DELIVER - A'dan B'ye taşı")
         self.task_return_radio = QRadioButton("RETURN - Git ve geri dön")
-        self.task_patrol_radio = QRadioButton("PATROL - Waypoint'ler arasında dolaş")
+        self.task_patrol_radio = QRadioButton("PATROL - Noktalar arasında dolan")
         
         self.task_type_group.addButton(self.task_goto_radio, 0)
         self.task_type_group.addButton(self.task_deliver_radio, 1)

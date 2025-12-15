@@ -53,38 +53,49 @@ if __name__ == "__main__":
     # Planlayicilar listesi (her robot icin ayri)
     planners = []
     
+    # Ana Harita için statik engel planlayıcısı
+    main_map_planner = AStarPlanner(GRID_SIZE_X, GRID_SIZE_Y, GRID_RESOLUTION, 
+                                     GRID_OFFSET_X, GRID_OFFSET_Y)
+    
     # Robotlari ekle (coklu robot destegi)
     # ROBOT_COLORS sabitinden renkleri al
     from constants import ROBOT_COLORS
     
-    try:
-        # Robot 1 - Kirmizi - Kendi planlayicisi
-        planner1 = AStarPlanner(GRID_SIZE_X, GRID_SIZE_Y, GRID_RESOLUTION, 
-                               GRID_OFFSET_X, GRID_OFFSET_Y)
-        planners.append(planner1)
-        robot1 = Robot(sim, "PioneerP3DX[0]", planner1, robot_id="R1", color=ROBOT_COLORS[0])
-        task_manager.add_robot(robot1)
-        
-        # Robot 2 - Mavi - Kendi planlayicisi
-        planner2 = AStarPlanner(GRID_SIZE_X, GRID_SIZE_Y, GRID_RESOLUTION, 
-                               GRID_OFFSET_X, GRID_OFFSET_Y)
-        planners.append(planner2)
-        robot2 = Robot(sim, "PioneerP3DX[1]", planner2, robot_id="R2", color=ROBOT_COLORS[1])
-        task_manager.add_robot(robot2)
-        
-        print(f"✓ {len(task_manager.robots)} robot eklendi (her biri ayrı planlayıcı ile)\n")
-    except Exception as e:
-        print(f"Robot eklenemedi: {e}")
-        print("  Not: 2. robot (PioneerP3DX[1]) CoppeliaSim sahnesinde olmayabilir.")
-        print("  Tek robotla devam ediliyor...")
-        # En az bir robot eklenmiş olmalı
-        if len(task_manager.robots) == 0:
-            exit(1)
+    # Robotları dinamik olarak ekle (0'dan başlayarak, eklenemeyen robotta dur)
+    robot_index = 0
+    while True:
+        try:
+            robot_name = f"PioneerP3DX[{robot_index}]"
+            robot_id = f"R{robot_index + 1}"
+            
+            # Her robot için ayrı planlayıcı oluştur
+            planner = AStarPlanner(GRID_SIZE_X, GRID_SIZE_Y, GRID_RESOLUTION, 
+                                   GRID_OFFSET_X, GRID_OFFSET_Y)
+            planners.append(planner)
+            
+            # Renk indeksini döngüsel olarak al (renk sayısını aşarsa başa dön)
+            color = ROBOT_COLORS[robot_index % len(ROBOT_COLORS)]
+            
+            robot = Robot(sim, robot_name, planner, robot_id=robot_id, color=color)
+            task_manager.add_robot(robot)
+            
+            print(f"  ✓ {robot_id} ({robot_name}) eklendi")
+            robot_index += 1
+            
+        except Exception as e:
+            # Robot bulunamadı veya eklenemedi - döngüyü bitir
+            if robot_index == 0:
+                print(f"HATA: Hiç robot eklenemedi! {e}")
+                exit(1)
+            else:
+                print(f"\n✓ Toplam {robot_index} robot eklendi (her biri ayrı planlayıcı ile)\n")
+                break
     
     # Simulasyon durumu - mutable dictionary kullaniyoruz
     state = {
         'started': False,
-        'iteration': 0
+        'iteration': 0,
+        'static_obstacle_map': {}  # Ana Harita için statik engeller
     }
     
     # Callback fonksiyonlari
@@ -94,14 +105,19 @@ if __name__ == "__main__":
         sim.startSimulation()
         time.sleep(0.5)
         
-        # Haritayi tara (opsiyonel - dinamik mod icin False yapin)
-        ENABLE_STATIC_SCAN = False  # Dinamik mod icin False
+        # Ana Harita için statik engel taraması
+        print("\n📍 Ana Harita için statik engeller taranıyor...")
+        scan_simulation_objects(sim, main_map_planner, ["PioneerP3DX"])
         
-        # Her planlayıcı için statik tarama yap
-        for i, planner in enumerate(planners):
-            scan_simulation_objects(sim, planner, ["PioneerP3DX"], enabled=ENABLE_STATIC_SCAN)
+        # Statik engel haritasını state'e kaydet (kalıcı olması için)
+        state['static_obstacle_map'] = main_map_planner.obstacle_map.copy()
+        print(f"  📊 {len(state['static_obstacle_map'])} engel hücresi kaydedildi")
         
-        # Örnek görevler kaldırıldı - artık GUI'den eklenebilir
+        # Ana Harita'yı statik engellerle güncelle
+        if visualizer:
+            visualizer.main_canvas.obstacle_map = state['static_obstacle_map']
+            visualizer.main_canvas.update()
+        
         print("Simulasyon hazir! GUI'den gorev ekleyebilirsiniz.\n")
         
         state['started'] = True
@@ -176,14 +192,21 @@ if __name__ == "__main__":
             # Gorev sistemini guncelle
             task_manager.update()
             
+            # GUI güncellemesini her N adımda bir yap (performans için)
+            should_update_gui = (state['iteration'] % MAP_UPDATE_INTERVAL == 0)
+            
             # Coklu robot verilerini visualizer'a gonder
-            if visualizer:
+            if visualizer and should_update_gui:
                 # Tüm planlayıcıların engel haritalarını birleştir
                 merged_obstacle_map = {}
                 for planner in planners:
                     for key, value in planner.obstacle_map.items():
                         if value:  # Sadece engel olan hücreleri ekle
                             merged_obstacle_map[key] = True
+                
+                # Robot listesini güncelle (dropdown için)
+                robot_ids = list(task_manager.robots.keys())
+                visualizer.update_robot_selector(robot_ids)
                 
                 for robot in task_manager.robots.values():
                     pos_x, pos_y = robot.get_2d_position()
@@ -200,20 +223,61 @@ if __name__ == "__main__":
                     # LIDAR noktalarını al
                     lidar_points = robot.last_lidar_points if hasattr(robot, 'last_lidar_points') else []
                     
-                    # Robot verisini güncelle
-                    visualizer.canvas.update_robot_data(
+                    # Ana Harita'yı güncelle (tüm robotlar, basit görünüm)
+                    visualizer.main_canvas.update_robot_data(
                         robot_id=robot.robot_id,
                         position=(pos_x, pos_y),
                         grid_pos=(grid_x, grid_y),
                         path_grids=path_grids,
                         color=robot.color,
                         orientation=robot.get_orientation(),
-                        lidar_points=lidar_points
+                        lidar_points=[]  # Ana haritada LIDAR gösterilmez
                     )
                 
-                # Birleştirilmiş engel haritasını kullan
-                visualizer.canvas.obstacle_map = merged_obstacle_map
-                visualizer.canvas.update()
+                # Ana Harita için statik engel haritası (state'te saklanan kopya)
+                visualizer.main_canvas.obstacle_map = state['static_obstacle_map']
+                visualizer.main_canvas.update()
+                
+                # Local Harita için - sadece seçili robotun verilerini gönder
+                selected_robot_id = visualizer.get_selected_robot()
+                visualizer.local_canvas.clear_robots_data()  # Önceki verileri temizle
+                
+                # Her robotun engel haritasını güncelle (seçim için hazır olsun)
+                for robot in task_manager.robots.values():
+                    visualizer.local_canvas.update_robot_obstacle_map(
+                        robot.robot_id, 
+                        robot.planner.obstacle_map
+                    )
+                
+                # Sadece seçili robotun verisini Local Harita'ya ekle
+                if selected_robot_id:
+                    for robot in task_manager.robots.values():
+                        if robot.robot_id == selected_robot_id:
+                            pos_x, pos_y = robot.get_2d_position()
+                            grid_x, grid_y = robot.planner.world_to_grid(pos_x, pos_y)
+                            path_grids = set()
+                            if robot.current_path:
+                                for wp_x, wp_y in robot.current_path:
+                                    wp_grid = robot.planner.world_to_grid(wp_x, wp_y)
+                                    path_grids.add(wp_grid)
+                            lidar_points = robot.last_lidar_points if hasattr(robot, 'last_lidar_points') else []
+                            
+                            visualizer.local_canvas.update_robot_data(
+                                robot_id=robot.robot_id,
+                                position=(pos_x, pos_y),
+                                grid_pos=(grid_x, grid_y),
+                                path_grids=path_grids,
+                                color=robot.color,
+                                orientation=robot.get_orientation(),
+                                lidar_points=lidar_points
+                            )
+                            
+                            # Seçili robotun engel haritasını aktif yap
+                            if robot.robot_id in visualizer.local_canvas.robot_obstacle_maps:
+                                visualizer.local_canvas.obstacle_map = visualizer.local_canvas.robot_obstacle_maps[robot.robot_id]
+                            break
+                
+                visualizer.local_canvas.update()
                 
                 # GUI event loop'u işle - "Not Responding" önlemek için
                 from PyQt5.QtWidgets import QApplication

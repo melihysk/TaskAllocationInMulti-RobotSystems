@@ -78,14 +78,13 @@ GRID_SIZE_Y = 75            # -7.5m'den +7.5m'ye (15m / 0.2)
 GRID_OFFSET_X = -7.5
 GRID_OFFSET_Y = -7.5
 
-# Engel algılama
-# --------------
-# SAFETY_DISTANCE: Statik harita taramasında engellere eklenecek güvenlik mesafesi (metre)
+# Engel tarama ayarları
+# ---------------------
+# OBSTACLE_SCAN_MARGIN: Statik harita taramasında engellere eklenecek kenar mesafesi (metre)
 #   - Engel etrafında bu kadar genişletilir (buffer zone)
-#   - Robot boyutunun yarısından biraz fazla olmalı
 #   - Daha büyük değer = daha güvenli ama dar geçitlerden geçemez
-#   - Pioneer P3DX için 0.3-0.5 arası önerilir
-SAFETY_DISTANCE = 0.3
+#   - 0.1-0.2 arası önerilir
+OBSTACLE_SCAN_MARGIN = 0.3
 
 # LIDAR Sensör parametreleri
 # -------------------------

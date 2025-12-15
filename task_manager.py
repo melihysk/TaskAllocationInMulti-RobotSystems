@@ -55,7 +55,7 @@ class TaskManager:
                     robot = self.robots[task.assigned_robot]
                     if robot.current_task and robot.current_task.task_id == task_id:
                         robot.current_task = None
-                        robot.path = []
+                        robot.current_path = []
                         from constants import RobotStatus
                         robot.status = RobotStatus.IDLE
                         print(f"✓ Robot {robot.robot_id}'nin görevi iptal edildi")

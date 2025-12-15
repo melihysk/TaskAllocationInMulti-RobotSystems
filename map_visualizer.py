@@ -1750,20 +1750,6 @@ class MapVisualizer(QMainWindow):
         
         return card
     
-    def _get_task_detail_text(self, task):
-        """Görev tipine göre detay metni oluştur"""
-        if task.task_type.value == "goto":
-            return f"📍 Hedef: ({task.target_position[0]:.1f}, {task.target_position[1]:.1f})"
-        elif task.task_type.value == "deliver":
-            return f"📦 {task.pickup_position[0]:.1f},{task.pickup_position[1]:.1f} → {task.delivery_position[0]:.1f},{task.delivery_position[1]:.1f}"
-        elif task.task_type.value == "return":
-            if task.return_position:
-                return f"🔄 {task.target_position[0]:.1f},{task.target_position[1]:.1f} ⟷ {task.return_position[0]:.1f},{task.return_position[1]:.1f}"
-            return f"🔄 Hedef: ({task.target_position[0]:.1f}, {task.target_position[1]:.1f})"
-        elif task.task_type.value == "patrol":
-            return f"🚶 {len(task.waypoints)} waypoint"
-        return ""
-    
     def _delete_task(self, task_id: str):
         """Görevi sil"""
         if not self.delete_task_callback:

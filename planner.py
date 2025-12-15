@@ -467,11 +467,9 @@ class AStarPlanner:
         g_score[start] = 0
         f_score = defaultdict(lambda: float('inf'))
         f_score[start] = self.heuristic(start, goal)
-        explored_nodes = 0
         
         while open_set:
             current = heapq.heappop(open_set)[1]
-            explored_nodes += 1
             
             if current == goal:
                 path = [(goal_x, goal_y)]

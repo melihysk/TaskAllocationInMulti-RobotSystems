@@ -16,7 +16,6 @@ from task import Task
 from robot import Robot
 from task_manager import TaskManager
 from utils import scan_simulation_objects
-import time
 
 # GUI Harita görselleştirme
 try:
@@ -58,8 +57,6 @@ if __name__ == "__main__":
                                      GRID_OFFSET_X, GRID_OFFSET_Y)
     
     # Robotlari ekle (coklu robot destegi)
-    # ROBOT_COLORS sabitinden renkleri al
-    from constants import ROBOT_COLORS
     
     # Robotları dinamik olarak ekle (0'dan başlayarak, eklenemeyen robotta dur)
     robot_index = 0
@@ -197,12 +194,6 @@ if __name__ == "__main__":
             
             # Coklu robot verilerini visualizer'a gonder
             if visualizer and should_update_gui:
-                # Tüm planlayıcıların engel haritalarını birleştir
-                merged_obstacle_map = {}
-                for planner in planners:
-                    for key, value in planner.obstacle_map.items():
-                        if value:  # Sadece engel olan hücreleri ekle
-                            merged_obstacle_map[key] = True
                 
                 # Robot listesini güncelle (dropdown için)
                 robot_ids = list(task_manager.robots.keys())

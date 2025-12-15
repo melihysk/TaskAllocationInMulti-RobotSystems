@@ -47,24 +47,39 @@ if __name__ == "__main__":
     sim = client.getObject('sim')
     print("CoppeliaSim'e baglandi\n")
     
-    # Planlayici olustur
-    planner = AStarPlanner(GRID_SIZE_X, GRID_SIZE_Y, GRID_RESOLUTION, 
-                          GRID_OFFSET_X, GRID_OFFSET_Y)
-    
     # Gorev yoneticisi olustur
     task_manager = TaskManager()
     
-    # Robot ekle (ornek - tek robot)
+    # Planlayicilar listesi (her robot icin ayri)
+    planners = []
+    
+    # Robotlari ekle (coklu robot destegi)
+    # ROBOT_COLORS sabitinden renkleri al
+    from constants import ROBOT_COLORS
+    
     try:
-        robot1 = Robot(sim, "PioneerP3DX[0]", planner, robot_id="R1")
+        # Robot 1 - Kirmizi - Kendi planlayicisi
+        planner1 = AStarPlanner(GRID_SIZE_X, GRID_SIZE_Y, GRID_RESOLUTION, 
+                               GRID_OFFSET_X, GRID_OFFSET_Y)
+        planners.append(planner1)
+        robot1 = Robot(sim, "PioneerP3DX[0]", planner1, robot_id="R1", color=ROBOT_COLORS[0])
         task_manager.add_robot(robot1)
-        # Birden fazla robot eklemek icin:
-        # robot2 = Robot(sim, "PioneerP3DX[1]", planner, robot_id="R2")
-        # task_manager.add_robot(robot2)
-        print("Robot(lar) eklendi\n")
+        
+        # Robot 2 - Mavi - Kendi planlayicisi
+        planner2 = AStarPlanner(GRID_SIZE_X, GRID_SIZE_Y, GRID_RESOLUTION, 
+                               GRID_OFFSET_X, GRID_OFFSET_Y)
+        planners.append(planner2)
+        robot2 = Robot(sim, "PioneerP3DX[1]", planner2, robot_id="R2", color=ROBOT_COLORS[1])
+        task_manager.add_robot(robot2)
+        
+        print(f"✓ {len(task_manager.robots)} robot eklendi (her biri ayrı planlayıcı ile)\n")
     except Exception as e:
         print(f"Robot eklenemedi: {e}")
-        exit(1)
+        print("  Not: 2. robot (PioneerP3DX[1]) CoppeliaSim sahnesinde olmayabilir.")
+        print("  Tek robotla devam ediliyor...")
+        # En az bir robot eklenmiş olmalı
+        if len(task_manager.robots) == 0:
+            exit(1)
     
     # Simulasyon durumu - mutable dictionary kullaniyoruz
     state = {
@@ -81,12 +96,10 @@ if __name__ == "__main__":
         
         # Haritayi tara (opsiyonel - dinamik mod icin False yapin)
         ENABLE_STATIC_SCAN = False  # Dinamik mod icin False
-        scan_simulation_objects(sim, planner, ["PioneerP3DX"], enabled=ENABLE_STATIC_SCAN)
         
-        # Sinir duvarlari ekle
-        if ADD_BOUNDARY_WALLS:
-            planner.add_boundary_walls(thickness=WALL_THICKNESS)
-            print("Sinir duvarlari eklendi\n")
+        # Her planlayıcı için statik tarama yap
+        for i, planner in enumerate(planners):
+            scan_simulation_objects(sim, planner, ["PioneerP3DX"], enabled=ENABLE_STATIC_SCAN)
         
         # Örnek görevler kaldırıldı - artık GUI'den eklenebilir
         print("Simulasyon hazir! GUI'den gorev ekleyebilirsiniz.\n")
@@ -163,6 +176,49 @@ if __name__ == "__main__":
             # Gorev sistemini guncelle
             task_manager.update()
             
+            # Coklu robot verilerini visualizer'a gonder
+            if visualizer:
+                # Tüm planlayıcıların engel haritalarını birleştir
+                merged_obstacle_map = {}
+                for planner in planners:
+                    for key, value in planner.obstacle_map.items():
+                        if value:  # Sadece engel olan hücreleri ekle
+                            merged_obstacle_map[key] = True
+                
+                for robot in task_manager.robots.values():
+                    pos_x, pos_y = robot.get_2d_position()
+                    # Robotun kendi planlayıcısını kullan
+                    grid_x, grid_y = robot.planner.world_to_grid(pos_x, pos_y)
+                    
+                    # Robot yolunu grid koordinatlarına çevir
+                    path_grids = set()
+                    if robot.current_path:
+                        for wp_x, wp_y in robot.current_path:
+                            wp_grid = robot.planner.world_to_grid(wp_x, wp_y)
+                            path_grids.add(wp_grid)
+                    
+                    # LIDAR noktalarını al
+                    lidar_points = robot.last_lidar_points if hasattr(robot, 'last_lidar_points') else []
+                    
+                    # Robot verisini güncelle
+                    visualizer.canvas.update_robot_data(
+                        robot_id=robot.robot_id,
+                        position=(pos_x, pos_y),
+                        grid_pos=(grid_x, grid_y),
+                        path_grids=path_grids,
+                        color=robot.color,
+                        orientation=robot.get_orientation(),
+                        lidar_points=lidar_points
+                    )
+                
+                # Birleştirilmiş engel haritasını kullan
+                visualizer.canvas.obstacle_map = merged_obstacle_map
+                visualizer.canvas.update()
+                
+                # GUI event loop'u işle - "Not Responding" önlemek için
+                from PyQt5.QtWidgets import QApplication
+                QApplication.processEvents()
+            
             # Debug modu: Her iterasyonda özet göster
             if DEBUG_MODE:
                 print("\n" + "="*70)
@@ -180,28 +236,33 @@ if __name__ == "__main__":
                     print(f"     Durum: {status}")
                     print(f"     {task_info}")
                 
-                # Engel istatistikleri
+                # Engel istatistikleri (tüm planlayıcılardan topla)
                 print("\n📦 ENGEL İSTATİSTİKLERİ:")
-                debug_stats = planner.debug_stats
-                print(f"  ➕ Toplam Eklenen: {debug_stats['obstacles_added']} hücre")
-                print(f"  ➖ Toplam Kaldırılan: {debug_stats['obstacles_removed']} hücre")
-                print(f"  📊 Toplam Engel: {sum(1 for v in planner.obstacle_map.values() if v)} hücre")
+                total_obstacles_added = sum(p.debug_stats.get('obstacles_added', 0) for p in planners)
+                total_obstacles_removed = sum(p.debug_stats.get('obstacles_removed', 0) for p in planners)
+                total_obstacles = sum(sum(1 for v in p.obstacle_map.values() if v) for p in planners)
+                print(f"  ➕ Toplam Eklenen: {total_obstacles_added} hücre")
+                print(f"  ➖ Toplam Kaldırılan: {total_obstacles_removed} hücre")
+                print(f"  📊 Toplam Engel: {total_obstacles} hücre ({len(planners)} planlayıcı)")
                 
-                if debug_stats['last_added']:
-                    last = debug_stats['last_added']
-                    print(f"\n  ➕ Son Eklenen:")
-                    print(f"     Konum: ({last.get('x', 0):.2f}, {last.get('y', 0):.2f})")
-                    print(f"     Grid: ({last.get('grid_x', 0)}, {last.get('grid_y', 0)})")
-                    print(f"     Kaynak: {last.get('source', 'N/A')}")
-                    print(f"     Zaman: {last.get('time', 'N/A')}")
-                
-                if debug_stats['last_removed']:
-                    last = debug_stats['last_removed']
-                    print(f"\n  ➖ Son Kaldırılan:")
-                    print(f"     Konum: ({last.get('x', 0):.2f}, {last.get('y', 0):.2f})")
-                    print(f"     Grid: ({last.get('grid_x', 0)}, {last.get('grid_y', 0)})")
-                    print(f"     Kaynak: {last.get('source', 'N/A')}")
-                    print(f"     Zaman: {last.get('time', 'N/A')}")
+                # İlk planlayıcının son eklenen/kaldırılan bilgisini göster
+                if planners and hasattr(planners[0], 'debug_stats'):
+                    debug_stats = planners[0].debug_stats
+                    if debug_stats.get('last_added'):
+                        last = debug_stats['last_added']
+                        print(f"\n  ➕ Son Eklenen:")
+                        print(f"     Konum: ({last.get('x', 0):.2f}, {last.get('y', 0):.2f})")
+                        print(f"     Grid: ({last.get('grid_x', 0)}, {last.get('grid_y', 0)})")
+                        print(f"     Kaynak: {last.get('source', 'N/A')}")
+                        print(f"     Zaman: {last.get('time', 'N/A')}")
+                    
+                    if debug_stats.get('last_removed'):
+                        last = debug_stats['last_removed']
+                        print(f"\n  ➖ Son Kaldırılan:")
+                        print(f"     Konum: ({last.get('x', 0):.2f}, {last.get('y', 0):.2f})")
+                        print(f"     Grid: ({last.get('grid_x', 0)}, {last.get('grid_y', 0)})")
+                        print(f"     Kaynak: {last.get('source', 'N/A')}")
+                        print(f"     Zaman: {last.get('time', 'N/A')}")
                 
                 # Görev durumu
                 print("\n📋 GÖREV DURUMU:")
@@ -212,9 +273,10 @@ if __name__ == "__main__":
                 
                 print("\n" + "="*70)
                 
-                # Debug bilgilerini planner'a ekle (GUI için)
-                if hasattr(planner, 'debug_stats'):
-                    planner.debug_stats['iteration'] = state['iteration']
+                # Debug bilgilerini planner'lara ekle (GUI için)
+                for planner in planners:
+                    if hasattr(planner, 'debug_stats'):
+                        planner.debug_stats['iteration'] = state['iteration']
                 
                 # Debug modunda her iterasyonda duraklat
                 if DEBUG_PAUSE_ON_ITERATION:
@@ -328,6 +390,17 @@ if __name__ == "__main__":
         all_tasks = task_manager.tasks + task_manager.completed_tasks + task_manager.failed_tasks
         return all_tasks
     
+    def on_delete_task(task_id: str) -> bool:
+        """GUI'den görev silme callback'i"""
+        try:
+            result = task_manager.remove_task(task_id)
+            if result:
+                print(f"✓ Görev {task_id} GUI üzerinden silindi")
+            return result
+        except Exception as e:
+            print(f"✗ Görev silme hatası: {e}")
+            return False
+    
     # GUI Harita Goerselleştirme Penceresini Baslat
     print("GUI harita goerselleştirme baslatiliyor...")
     visualizer = init_visualizer(GRID_SIZE_X, GRID_SIZE_Y, 
@@ -344,7 +417,8 @@ if __name__ == "__main__":
         stop_callback=on_stop,
         update_callback=on_update,
         create_task_callback=on_create_task,
-        get_tasks_callback=get_tasks
+        get_tasks_callback=get_tasks,
+        delete_task_callback=on_delete_task
     )
     
     # İlk görev listesini güncelle

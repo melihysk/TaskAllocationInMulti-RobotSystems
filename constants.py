@@ -78,18 +78,6 @@ GRID_SIZE_Y = 75            # -7.5m'den +7.5m'ye (15m / 0.2)
 GRID_OFFSET_X = -7.5
 GRID_OFFSET_Y = -7.5
 
-# ADD_BOUNDARY_WALLS: Grid sınırlarına otomatik duvar eklensin mi?
-#   - True: Grid'in kenarlarına duvar eklenir, robot sınırları aşamaz
-#   - False: Sınırlar açık, robot grid dışına çıkabilir (tavsiye edilmez)
-#   - Gerçek ortamda duvarlar varsa True, açık alanda False yapılabilir
-ADD_BOUNDARY_WALLS = True
-
-# WALL_THICKNESS: Sınır duvarlarının kalınlığı (grid hücre sayısı)
-#   - 1 = tek hücre kalınlığında duvar (minimum)
-#   - 2-3 = daha kalın duvar (robotun sınıra çarpmasını önler)
-#   - Daha kalın duvar daha güvenli ama kullanılabilir alanı azaltır
-WALL_THICKNESS = 1
-
 # Engel algılama
 # --------------
 # SAFETY_DISTANCE: Statik harita taramasında engellere eklenecek güvenlik mesafesi (metre)
@@ -323,4 +311,21 @@ DEBUG_MODE = False
 #   - False: Sadece özet gösterilir, simülasyon devam eder
 #   - Önerilen: True (detaylı inceleme için)
 DEBUG_PAUSE_ON_ITERATION = True
+
+
+# ========================
+# ÇOKLU ROBOT AYARLARI
+# ========================
+
+# Robot renkleri (RGB tuple olarak)
+# Her robot farklı bir renkle haritada gösterilir
+# Renk listesi sırayla robotlara atanır
+ROBOT_COLORS = [
+    (255, 100, 100),   # Robot 1: Kırmızı
+    (100, 100, 255),   # Robot 2: Mavi
+    (100, 255, 100),   # Robot 3: Yeşil
+    (255, 165, 0),     # Robot 4: Turuncu
+    (255, 0, 255),     # Robot 5: Magenta
+    (0, 255, 255),     # Robot 6: Cyan
+]
 

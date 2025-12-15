@@ -35,6 +35,51 @@ class TaskManager:
             print(f"✓ Görev {task.task_id} listeye eklendi: {task.task_type.value} → {task.target_position}")
         else:
             print(f"✓ Görev {task.task_id} listeye eklendi: {task.task_type.value} → {task.target_position}")
+    
+    def remove_task(self, task_id: str) -> bool:
+        """
+        Görevi sistemden sil
+        
+        Args:
+            task_id: Silinecek görevin ID'si
+        
+        Returns:
+            True: Görev başarıyla silindi
+            False: Görev bulunamadı veya silinemedi
+        """
+        # Bekleyen görevlerde ara
+        for task in self.tasks:
+            if task.task_id == task_id:
+                # Eğer görev bir robota atanmışsa, robotun görevini iptal et
+                if task.assigned_robot and task.assigned_robot in self.robots:
+                    robot = self.robots[task.assigned_robot]
+                    if robot.current_task and robot.current_task.task_id == task_id:
+                        robot.current_task = None
+                        robot.path = []
+                        from constants import RobotStatus
+                        robot.status = RobotStatus.IDLE
+                        print(f"✓ Robot {robot.robot_id}'nin görevi iptal edildi")
+                
+                self.tasks.remove(task)
+                print(f"✓ Görev {task_id} silindi")
+                return True
+        
+        # Tamamlanan görevlerde ara
+        for task in self.completed_tasks:
+            if task.task_id == task_id:
+                self.completed_tasks.remove(task)
+                print(f"✓ Tamamlanan görev {task_id} listeden kaldırıldı")
+                return True
+        
+        # Başarısız görevlerde ara
+        for task in self.failed_tasks:
+            if task.task_id == task_id:
+                self.failed_tasks.remove(task)
+                print(f"✓ Başarısız görev {task_id} listeden kaldırıldı")
+                return True
+        
+        print(f"✗ Görev {task_id} bulunamadı")
+        return False
         
     def create_goto_task(self, x: float, y: float, priority: int = 0) -> Task:
         """GOTO görevi oluştur ve ekle"""

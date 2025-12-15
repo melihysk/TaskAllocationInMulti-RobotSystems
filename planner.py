@@ -111,18 +111,6 @@ class AStarPlanner:
             if len(self.debug_stats['history']) > 20:
                 self.debug_stats['history'].pop(0)
     
-    def add_boundary_walls(self, thickness: int = 2):
-        """Grid sınırlarına duvar ekle"""
-        for x in range(self.grid_size_x):
-            for t in range(thickness):
-                self.obstacle_map[(x, t)] = True
-                self.obstacle_map[(x, self.grid_size_y - 1 - t)] = True
-        
-        for y in range(self.grid_size_y):
-            for t in range(thickness):
-                self.obstacle_map[(t, y)] = True
-                self.obstacle_map[(self.grid_size_x - 1 - t, y)] = True
-    
     def add_dynamic_obstacle(self, x: float, y: float, radius: float = 0.3):
         """Dinamik olarak engel ekle (sensörlerden gelen veriler için)"""
         self.mark_obstacle(x, y, radius, source="LIDAR")

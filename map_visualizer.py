@@ -8,7 +8,8 @@ import math
 from PyQt5.QtWidgets import (QApplication, QMainWindow, QWidget, QVBoxLayout, 
                              QHBoxLayout, QLabel, QPushButton, QTextEdit, QSplitter,
                              QGroupBox, QLineEdit, QComboBox, QSpinBox, QRadioButton,
-                             QButtonGroup, QMessageBox)
+                             QButtonGroup, QMessageBox, QListWidget, QListWidgetItem,
+                             QFrame, QScrollArea, QSizePolicy)
 from PyQt5.QtGui import QPainter, QColor, QPen, QBrush, QFont, QPolygonF, QMouseEvent
 from PyQt5.QtCore import Qt, QRectF, QTimer, QPointF, pyqtSignal
 from typing import List, Tuple, Optional, Dict, Callable
@@ -48,7 +49,12 @@ class MapCanvas(QWidget):
         # Görev hedefleri (yeşil renkle gösterilecek)
         self.task_goals = set()  # {(grid_x, grid_y), ...}
         
-        # Lidar verileri
+        # Çoklu robot verileri
+        # Her robot için: {robot_id: {'position': (x, y), 'grid': (gx, gy), 'path': set(), 
+        #                             'color': (r, g, b), 'orientation': float, 'lidar_points': []}}
+        self.robots_data = {}
+        
+        # Lidar verileri (eski tek robot desteği için - geriye uyumluluk)
         self.lidar_points = []  # [(x, y), ...] - dünya koordinatları
         self.robot_position = None  # (x, y) - dünya koordinatları
         self.robot_orientation = 0.0  # radyan
@@ -91,7 +97,7 @@ class MapCanvas(QWidget):
         self.color_obstacle = QColor(60, 60, 60)      # Koyu gri - engel
         self.color_removed = QColor(128, 0, 128)      # Mor - kaldırılan engel
         self.color_path = QColor(100, 200, 255)       # Açık mavi - yol
-        self.color_robot = QColor(255, 100, 100)      # Kırmızı - robot
+        self.color_robot = QColor(255, 100, 100)      # Kırmızı - robot (varsayılan)
         self.color_goal = QColor(100, 255, 100)       # Yeşil - hedef
         self.color_alt_goal = QColor(255, 165, 0)     # Turuncu - alternatif hedef
         self.color_grid = QColor(200, 200, 200)       # Grid çizgileri
@@ -137,6 +143,35 @@ class MapCanvas(QWidget):
             self.debug_info['total_obstacles'] = sum(1 for v in obstacle_map.values() if v)
         
         self.update()  # Yeniden çiz
+    
+    def update_robot_data(self, robot_id: str, position: Tuple[float, float], 
+                          grid_pos: Tuple[int, int], path_grids: set,
+                          color: Tuple[int, int, int], orientation: float = 0.0,
+                          lidar_points: List = None):
+        """
+        Tek bir robotun verilerini güncelle (çoklu robot desteği için)
+        
+        Args:
+            robot_id: Robot ID'si
+            position: Robot dünya koordinatları (x, y)
+            grid_pos: Robot grid koordinatları (gx, gy)
+            path_grids: Robot yol noktaları set{(x, y), ...}
+            color: Robot rengi (R, G, B) tuple
+            orientation: Robot yönü (radyan)
+            lidar_points: LIDAR noktaları [(x, y, z), ...]
+        """
+        self.robots_data[robot_id] = {
+            'position': position,
+            'grid': grid_pos,
+            'path': path_grids if path_grids else set(),
+            'color': color,
+            'orientation': orientation,
+            'lidar_points': lidar_points if lidar_points else []
+        }
+    
+    def clear_robots_data(self):
+        """Tüm robot verilerini temizle"""
+        self.robots_data = {}
     
     def world_to_screen(self, world_x: float, world_y: float, offset_x: float, offset_y: float, cell_size: float) -> Tuple[float, float]:
         """Dünya koordinatlarını ekran koordinatlarına çevir"""
@@ -307,10 +342,14 @@ class MapCanvas(QWidget):
         painter = QPainter(self)
         painter.setRenderHint(QPainter.Antialiasing)
         
-        # Başlık
+        # Başlık - Çoklu robot varsa farklı göster
         painter.setPen(QPen(Qt.black, 2))
         painter.setFont(QFont('Arial', 12, QFont.Bold))
-        painter.drawText(10, 25, f"🗺️ Harita Görüntüleme - {self.robot_id}")
+        if self.robots_data:
+            robot_count = len(self.robots_data)
+            painter.drawText(10, 25, f"🗺️ Harita Görüntüleme - {robot_count} Robot Aktif")
+        else:
+            painter.drawText(10, 25, f"🗺️ Harita Görüntüleme - {self.robot_id}")
         
         # Durum metni
         if self.status_text:
@@ -332,6 +371,24 @@ class MapCanvas(QWidget):
         if self.cell_size < 1:
             self.cell_size = 1  # Minimum 1 piksel
         
+        # Tüm robotların yol noktalarını ve pozisyonlarını topla
+        all_robot_grids = {}  # {(x, y): (robot_id, color)}
+        all_path_grids = {}   # {(x, y): (robot_id, color)}
+        
+        for robot_id, data in self.robots_data.items():
+            color = data.get('color', (255, 100, 100))
+            grid_pos = data.get('grid')
+            path_grids = data.get('path', set())
+            
+            # Robot pozisyonu
+            if grid_pos:
+                all_robot_grids[grid_pos] = (robot_id, color)
+            
+            # Robot yolu
+            for path_grid in path_grids:
+                if path_grid not in all_robot_grids:  # Robot üzerinde değilse
+                    all_path_grids[path_grid] = (robot_id, color)
+        
         # 1. Grid hücreleri çiz (önce grid çizilir)
         for y in range(self.grid_size_y):
             for x in range(self.grid_size_x):
@@ -343,8 +400,16 @@ class MapCanvas(QWidget):
                 rect_y = offset_y + display_y * self.cell_size
                 rect = QRectF(rect_x, rect_y, self.cell_size, self.cell_size)
                 
-                # Öncelik sırası: Robot > Alternatif Hedef > Hedef > Görev Hedefleri > Yol > Kaldırılan Engel (mor) > Engel (siyah) > Boş
-                if grid_coord == self.start_grid:
+                # Öncelik sırası: Çoklu Robot > Tek Robot > Alternatif Hedef > Hedef > Görev Hedefleri > Yol > Kaldırılan Engel > Engel > Boş
+                
+                # Çoklu robot kontrolü
+                if grid_coord in all_robot_grids:
+                    robot_id, color = all_robot_grids[grid_coord]
+                    painter.setBrush(QBrush(QColor(color[0], color[1], color[2])))
+                    # Daha koyu kenar rengi
+                    darker_color = QColor(max(0, color[0]-50), max(0, color[1]-50), max(0, color[2]-50))
+                    painter.setPen(QPen(darker_color, 2))
+                elif grid_coord == self.start_grid:
                     painter.setBrush(QBrush(self.color_robot))
                     painter.setPen(QPen(Qt.darkRed, 1))
                 elif grid_coord == self.alt_goal_grid:
@@ -357,6 +422,18 @@ class MapCanvas(QWidget):
                     # Görev hedefleri - yeşil renkle
                     painter.setBrush(QBrush(self.color_goal))
                     painter.setPen(QPen(Qt.darkGreen, 1))
+                elif grid_coord in all_path_grids:
+                    # Çoklu robot yolu - robotun rengiyle (daha açık ton)
+                    robot_id, color = all_path_grids[grid_coord]
+                    # Açık ton oluştur
+                    light_color = QColor(
+                        min(255, color[0] + 80),
+                        min(255, color[1] + 80),
+                        min(255, color[2] + 80),
+                        180  # Yarı saydam
+                    )
+                    painter.setBrush(QBrush(light_color))
+                    painter.setPen(QPen(QColor(color[0], color[1], color[2]), 0.5))
                 elif grid_coord in self.path_grids:
                     painter.setBrush(QBrush(self.color_path))
                     painter.setPen(QPen(Qt.blue, 0.5))
@@ -380,36 +457,56 @@ class MapCanvas(QWidget):
                 
                 painter.drawRect(rect)
                 
-                # Hover efekti - en üstte çizilir (önce temel hücre çizilir, sonra hover overlay)
+                # Hover efekti - en üstte çizilir
                 if self.hovered_grid == grid_coord:
                     painter.setBrush(QBrush(self.color_hover))
-                    painter.setPen(QPen(QColor(255, 200, 0), 2))  # Daha kalın sarı kenar
+                    painter.setPen(QPen(QColor(255, 200, 0), 2))
                     painter.drawRect(rect)
-                
-                # Hover efekti - hover edilen hücre üzerine yarı saydam overlay
-                if self.hovered_grid == grid_coord:
-                    painter.setBrush(QBrush(self.color_hover))
-                    painter.setPen(QPen(QColor(255, 200, 0), 2))  # Daha kalın sarı kenar
-                painter.drawRect(rect)
         
-        # 2. Lidar noktalarını çiz (koyu mavi, grid hücresinden küçük)
-        if self.lidar_points:
-            # Lidar nokta boyutu - grid hücresinden küçük olmalı
-            lidar_point_size = max(1, self.cell_size * 0.4)  # Grid hücresinin %40'ı (daha belirgin)
+        # 2. Çoklu robot LIDAR noktalarını çiz
+        lidar_point_size = max(1, self.cell_size * 0.4)
+        
+        for robot_id, data in self.robots_data.items():
+            lidar_points = data.get('lidar_points', [])
+            color = data.get('color', (0, 50, 150))
             
+            if lidar_points:
+                # LIDAR noktaları robotun renginin koyu tonu
+                lidar_color = QColor(
+                    max(0, color[0] - 100),
+                    max(0, color[1] - 100),
+                    max(0, color[2] - 100)
+                )
+                painter.setBrush(QBrush(lidar_color))
+                painter.setPen(QPen(lidar_color, 1))
+                
+                for lidar_point in lidar_points:
+                    if len(lidar_point) >= 2:
+                        world_x = lidar_point[0]
+                        world_y = lidar_point[1]
+                        
+                        screen_x, screen_y = self.world_to_screen(world_x, world_y, offset_x, offset_y, self.cell_size)
+                        
+                        point_rect = QRectF(
+                            screen_x - lidar_point_size / 2,
+                            screen_y - lidar_point_size / 2,
+                            lidar_point_size,
+                            lidar_point_size
+                        )
+                        painter.drawEllipse(point_rect)
+        
+        # Eski tek robot LIDAR noktaları (geriye uyumluluk)
+        if self.lidar_points and not self.robots_data:
             painter.setBrush(QBrush(self.color_lidar_point))
             painter.setPen(QPen(self.color_lidar_point, 1))
             
             for lidar_point in self.lidar_points:
-                # Lidar noktası (x, y) veya (x, y, z) formatında olabilir
                 if len(lidar_point) >= 2:
                     world_x = lidar_point[0]
                     world_y = lidar_point[1]
                     
-                    # Ekran koordinatlarına çevir
                     screen_x, screen_y = self.world_to_screen(world_x, world_y, offset_x, offset_y, self.cell_size)
                     
-                    # Küçük daire çiz
                     point_rect = QRectF(
                         screen_x - lidar_point_size / 2,
                         screen_y - lidar_point_size / 2,
@@ -432,36 +529,35 @@ class MapCanvas(QWidget):
         legend_y = int(offset_y + self.grid_size_y * self.cell_size + 20)
         painter.setFont(QFont('Arial', 9))
         
-        # Robot
-        painter.setBrush(QBrush(self.color_robot))
-        painter.setPen(QPen(Qt.black, 1))
-        painter.drawRect(int(offset_x), legend_y, 15, 15)
-        painter.drawText(int(offset_x + 20), legend_y + 12, "Robot")
+        # Çoklu robot varsa dinamik legend
+        legend_x = int(offset_x)
+        if self.robots_data:
+            for robot_id, data in self.robots_data.items():
+                color = data.get('color', (255, 100, 100))
+                painter.setBrush(QBrush(QColor(color[0], color[1], color[2])))
+                painter.setPen(QPen(Qt.black, 1))
+                painter.drawRect(legend_x, legend_y, 15, 15)
+                painter.drawText(legend_x + 20, legend_y + 12, robot_id)
+                legend_x += 70
+        else:
+            # Tek robot (eski davranış)
+            painter.setBrush(QBrush(self.color_robot))
+            painter.setPen(QPen(Qt.black, 1))
+            painter.drawRect(legend_x, legend_y, 15, 15)
+            painter.drawText(legend_x + 20, legend_y + 12, "Robot")
+            legend_x += 70
         
         # Hedef
         painter.setBrush(QBrush(self.color_goal))
-        painter.drawRect(int(offset_x + 100), legend_y, 15, 15)
-        painter.drawText(int(offset_x + 120), legend_y + 12, "Hedef")
-        
-        # Alternatif Hedef
-        painter.setBrush(QBrush(self.color_alt_goal))
-        painter.drawRect(int(offset_x + 180), legend_y, 15, 15)
-        painter.drawText(int(offset_x + 200), legend_y + 12, "Alt. Hedef")
-        
-        # Yol
-        painter.setBrush(QBrush(self.color_path))
-        painter.drawRect(int(offset_x + 290), legend_y, 15, 15)
-        painter.drawText(int(offset_x + 310), legend_y + 12, "Yol")
+        painter.drawRect(legend_x, legend_y, 15, 15)
+        painter.drawText(legend_x + 20, legend_y + 12, "Hedef")
+        legend_x += 70
         
         # Engel
         painter.setBrush(QBrush(self.color_obstacle))
-        painter.drawRect(int(offset_x + 360), legend_y, 15, 15)
-        painter.drawText(int(offset_x + 380), legend_y + 12, "Engel")
-        
-        # Kaldırılan Engel (mor)
-        painter.setBrush(QBrush(self.color_removed))
-        painter.drawRect(int(offset_x + 440), legend_y, 15, 15)
-        painter.drawText(int(offset_x + 460), legend_y + 12, "Kaldırılan")
+        painter.drawRect(legend_x, legend_y, 15, 15)
+        painter.drawText(legend_x + 20, legend_y + 12, "Engel")
+        legend_x += 70
         
         # İstatistikler
         stats_y = legend_y + 30
@@ -470,8 +566,9 @@ class MapCanvas(QWidget):
         obstacle_count = sum(1 for v in self.obstacle_map.values() if v)
         painter.drawText(int(offset_x), stats_y, f"Toplam Engel: {obstacle_count} hücre")
         
-        if self.path_grids:
-            painter.drawText(int(offset_x + 200), stats_y, f"Yol Uzunluğu: {len(self.path_grids)} waypoint")
+        # Robot sayısı
+        if self.robots_data:
+            painter.drawText(int(offset_x + 200), stats_y, f"Aktif Robot: {len(self.robots_data)}")
 
 
 class MapVisualizer(QMainWindow):
@@ -500,6 +597,7 @@ class MapVisualizer(QMainWindow):
         self.update_callback = None
         self.create_task_callback = None  # Görev oluşturma callback'i
         self.get_tasks_callback = None  # Görevleri almak için callback
+        self.delete_task_callback = None  # Görev silme callback'i
         
         self.setWindowTitle("CoppeliaSim - Harita Görselleştirme")
         
@@ -635,22 +733,73 @@ class MapVisualizer(QMainWindow):
         
         main_layout.addLayout(button_layout)
         
-        # Görev listesi paneli (haritanın altında)
+        # Görev listesi paneli (haritanın altında) - Menü tarzında
         task_list_group = QGroupBox("📋 Görev Listesi")
-        task_list_layout = QVBoxLayout()
-        self.task_list_widget = QTextEdit()
-        self.task_list_widget.setReadOnly(True)
-        self.task_list_widget.setMaximumHeight(120)
-        self.task_list_widget.setFont(QFont('Courier', 9))
-        self.task_list_widget.setStyleSheet("""
-            QTextEdit {
-                background-color: #f5f5f5;
-                border: 1px solid #ccc;
-                border-radius: 3px;
+        task_list_group.setStyleSheet("""
+            QGroupBox {
+                font-size: 12px;
+                font-weight: bold;
+                border: 2px solid #9C27B0;
+                border-radius: 8px;
+                margin-top: 10px;
+                padding-top: 10px;
+            }
+            QGroupBox::title {
+                subcontrol-origin: margin;
+                left: 10px;
+                padding: 0 5px;
+                color: #9C27B0;
             }
         """)
-        self.task_list_widget.setPlainText("Henüz görev yok. Görev atama panelinden görev oluşturabilirsiniz.")
-        task_list_layout.addWidget(self.task_list_widget)
+        task_list_layout = QVBoxLayout()
+        
+        # Scroll area for task cards
+        self.task_scroll_area = QScrollArea()
+        self.task_scroll_area.setWidgetResizable(True)
+        self.task_scroll_area.setMaximumHeight(180)
+        self.task_scroll_area.setStyleSheet("""
+            QScrollArea {
+                background-color: #f8f9fa;
+                border: none;
+                border-radius: 5px;
+            }
+            QScrollBar:vertical {
+                border: none;
+                background: #f0f0f0;
+                width: 10px;
+                border-radius: 5px;
+            }
+            QScrollBar::handle:vertical {
+                background: #9C27B0;
+                border-radius: 5px;
+                min-height: 20px;
+            }
+            QScrollBar::add-line:vertical, QScrollBar::sub-line:vertical {
+                height: 0px;
+            }
+        """)
+        
+        # Task cards container
+        self.task_cards_container = QWidget()
+        self.task_cards_layout = QVBoxLayout()
+        self.task_cards_layout.setSpacing(8)
+        self.task_cards_layout.setContentsMargins(5, 5, 5, 5)
+        self.task_cards_container.setLayout(self.task_cards_layout)
+        self.task_scroll_area.setWidget(self.task_cards_container)
+        
+        # Empty message label
+        self.empty_task_label = QLabel("🔍 Henüz görev yok. Görev atama panelinden görev oluşturabilirsiniz.")
+        self.empty_task_label.setStyleSheet("""
+            QLabel {
+                color: #666;
+                font-size: 11px;
+                padding: 20px;
+            }
+        """)
+        self.empty_task_label.setAlignment(Qt.AlignCenter)
+        self.task_cards_layout.addWidget(self.empty_task_label)
+        
+        task_list_layout.addWidget(self.task_scroll_area)
         task_list_group.setLayout(task_list_layout)
         main_layout.addWidget(task_list_group)
         
@@ -985,7 +1134,8 @@ class MapVisualizer(QMainWindow):
                      stop_callback: Callable = None,
                      update_callback: Callable = None,
                      create_task_callback: Callable = None,
-                     get_tasks_callback: Callable = None):
+                     get_tasks_callback: Callable = None,
+                     delete_task_callback: Callable = None):
         """Simülasyon kontrol callback'lerini ayarla"""
         self.start_callback = start_callback
         self.pause_callback = pause_callback
@@ -993,49 +1143,165 @@ class MapVisualizer(QMainWindow):
         self.update_callback = update_callback
         self.create_task_callback = create_task_callback
         self.get_tasks_callback = get_tasks_callback
+        self.delete_task_callback = delete_task_callback
         
         # Harita click callback'ini bağla
         if create_task_callback:
             self.canvas.set_click_callback(self._on_map_click)
     
     def update_task_list(self, tasks: list = None):
-        """Görev listesini güncelle"""
+        """Görev listesini güncelle - Kart tarzında menü"""
         if tasks is None:
             if self.get_tasks_callback:
                 tasks = self.get_tasks_callback()
             else:
                 return
         
+        # Mevcut kartları temizle
+        while self.task_cards_layout.count() > 0:
+            item = self.task_cards_layout.takeAt(0)
+            widget = item.widget()
+            if widget:
+                widget.deleteLater()
+        
         if not tasks:
-            self.task_list_widget.setPlainText("Henüz görev yok. Görev atama panelinden görev oluşturabilirsiniz.")
+            # Görev yoksa mesaj göster
+            empty_label = QLabel("🔍 Henüz görev yok. Görev atama panelinden görev oluşturabilirsiniz.")
+            empty_label.setStyleSheet("""
+                QLabel {
+                    color: #666;
+                    font-size: 11px;
+                    padding: 20px;
+                }
+            """)
+            empty_label.setAlignment(Qt.AlignCenter)
+            self.task_cards_layout.addWidget(empty_label)
             return
         
-        task_text = "═══════════════════════════════════════\n"
-        task_text += f"📋 GÖREV LİSTESİ ({len(tasks)} görev)\n"
-        task_text += "═══════════════════════════════════════\n\n"
+        # Her görev için kart oluştur
+        for task in tasks:
+            card = self._create_task_card(task)
+            self.task_cards_layout.addWidget(card)
         
-        for i, task in enumerate(tasks, 1):
-            status_icon = "⏳" if task.status.value == "pending" else "▶️" if task.status.value == "in_progress" else "✓" if task.status.value == "completed" else "❌"
-            status_text = {"pending": "Bekliyor", "in_progress": "İşleniyor", "completed": "Tamamlandı", "failed": "Başarısız"}.get(task.status.value, task.status.value)
-            
-            task_text += f"{i}. {status_icon} [{task.task_id}] {task.task_type.value.upper()} - Öncelik: {task.priority}\n"
-            task_text += f"   Durum: {status_text}\n"
-            
-            if task.task_type.value == "goto":
-                task_text += f"   Hedef: ({task.target_position[0]:.2f}, {task.target_position[1]:.2f})\n"
-            elif task.task_type.value == "deliver":
-                task_text += f"   Pickup: ({task.pickup_position[0]:.2f}, {task.pickup_position[1]:.2f})\n"
-                task_text += f"   Delivery: ({task.delivery_position[0]:.2f}, {task.delivery_position[1]:.2f})\n"
-            elif task.task_type.value == "return":
-                task_text += f"   Hedef: ({task.target_position[0]:.2f}, {task.target_position[1]:.2f})\n"
-                if task.return_position:
-                    task_text += f"   Dönüş: ({task.return_position[0]:.2f}, {task.return_position[1]:.2f})\n"
-            elif task.task_type.value == "patrol":
-                task_text += f"   Waypoint Sayısı: {len(task.waypoints)}\n"
-            
-            task_text += "\n"
+        # Boşluk ekle
+        self.task_cards_layout.addStretch()
+    
+    def _create_task_card(self, task):
+        """Tek bir görev kartı oluştur - TEK SATIR formatında"""
+        # Durum renkleri ve ikonları
+        status_config = {
+            "pending": {"color": "#FF9800", "icon": "⏳", "text": "Bekl.", "bg": "#fff3e0"},
+            "in_progress": {"color": "#2196F3", "icon": "▶️", "text": "İşlen.", "bg": "#e3f2fd"},
+            "assigned": {"color": "#9C27B0", "icon": "📋", "text": "Atandı", "bg": "#f3e5f5"},
+            "completed": {"color": "#4CAF50", "icon": "✅", "text": "Tamam", "bg": "#e8f5e9"},
+            "failed": {"color": "#f44336", "icon": "❌", "text": "Hata", "bg": "#ffebee"}
+        }
         
-        self.task_list_widget.setPlainText(task_text)
+        status = task.status.value
+        config = status_config.get(status, {"color": "#666", "icon": "❓", "text": status, "bg": "#f5f5f5"})
+        
+        # Görev tipi ikonları
+        task_type_icons = {
+            "goto": "📍",
+            "deliver": "📦",
+            "return": "🔄",
+            "patrol": "🚶"
+        }
+        task_icon = task_type_icons.get(task.task_type.value, "📋")
+        
+        # Ana kart frame - yatay tek satır
+        card = QFrame()
+        card.setFrameStyle(QFrame.StyledPanel)
+        card.setFixedHeight(36)  # Sabit yükseklik
+        card.setStyleSheet(f"""
+            QFrame {{
+                background-color: {config['bg']};
+                border: 1px solid {config['color']};
+                border-radius: 4px;
+                padding: 2px;
+            }}
+        """)
+        
+        card_layout = QHBoxLayout()
+        card_layout.setContentsMargins(6, 2, 6, 2)
+        card_layout.setSpacing(8)
+        card.setLayout(card_layout)
+        
+        # Tek satırda tüm bilgiler
+        # Format: [ID] TİP | Hedef | Durum | Öncelik
+        target_text = f"({task.target_position[0]:.1f}, {task.target_position[1]:.1f})"
+        info_text = f"{task_icon} [{task.task_id}] {task.task_type.value.upper()} | {target_text} | {config['icon']} {config['text']} | P{task.priority}"
+        
+        info_label = QLabel(info_text)
+        info_label.setStyleSheet(f"""
+            QLabel {{
+                font-size: 11px;
+                color: #333;
+            }}
+        """)
+        card_layout.addWidget(info_label, stretch=1)
+        
+        # Silme butonu - küçük
+        delete_btn = QPushButton("✕")
+        delete_btn.setFixedSize(22, 22)
+        delete_btn.setToolTip(f"Görev {task.task_id} sil")
+        delete_btn.setStyleSheet("""
+            QPushButton {
+                background-color: #f44336;
+                color: white;
+                border: none;
+                border-radius: 11px;
+                font-size: 12px;
+                font-weight: bold;
+            }
+            QPushButton:hover {
+                background-color: #d32f2f;
+            }
+        """)
+        
+        # Silme işlemi için callback
+        task_id = task.task_id
+        delete_btn.clicked.connect(lambda checked, tid=task_id: self._delete_task(tid))
+        card_layout.addWidget(delete_btn)
+        
+        return card
+    
+    def _get_task_detail_text(self, task):
+        """Görev tipine göre detay metni oluştur"""
+        if task.task_type.value == "goto":
+            return f"📍 Hedef: ({task.target_position[0]:.1f}, {task.target_position[1]:.1f})"
+        elif task.task_type.value == "deliver":
+            return f"📦 {task.pickup_position[0]:.1f},{task.pickup_position[1]:.1f} → {task.delivery_position[0]:.1f},{task.delivery_position[1]:.1f}"
+        elif task.task_type.value == "return":
+            if task.return_position:
+                return f"🔄 {task.target_position[0]:.1f},{task.target_position[1]:.1f} ⟷ {task.return_position[0]:.1f},{task.return_position[1]:.1f}"
+            return f"🔄 Hedef: ({task.target_position[0]:.1f}, {task.target_position[1]:.1f})"
+        elif task.task_type.value == "patrol":
+            return f"🚶 {len(task.waypoints)} waypoint"
+        return ""
+    
+    def _delete_task(self, task_id: str):
+        """Görevi sil"""
+        if not self.delete_task_callback:
+            QMessageBox.warning(self, "Hata", "Görev silme callback'i ayarlanmamış!")
+            return
+        
+        # Onay iste
+        reply = QMessageBox.question(
+            self, 
+            "Görev Sil", 
+            f"Görev '{task_id}' silinsin mi?",
+            QMessageBox.Yes | QMessageBox.No,
+            QMessageBox.No
+        )
+        
+        if reply == QMessageBox.Yes:
+            if self.delete_task_callback(task_id):
+                self.update_task_list()
+                self.update_task_goals_on_map()
+                QMessageBox.information(self, "Başarılı", f"Görev '{task_id}' silindi.")
+            else:
+                QMessageBox.warning(self, "Hata", f"Görev '{task_id}' silinemedi!")
     
     def update_task_goals_on_map(self):
         """Haritada görev hedeflerini güncelle - sadece aktif görevler (pending ve in_progress)"""

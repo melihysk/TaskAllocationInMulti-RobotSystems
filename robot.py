@@ -24,7 +24,7 @@ from planner import AStarPlanner
 class Robot:
     """Bir robotu temsil eden sınıf"""
     
-    def __init__(self, sim, robot_name: str, planner: AStarPlanner, robot_id: str = None):
+    def __init__(self, sim, robot_name: str, planner: AStarPlanner, robot_id: str = None, color: Tuple[int, int, int] = None):
         self.robot_id = robot_id or str(uuid.uuid4())[:8]
         self.robot_name = robot_name
         self.sim = sim
@@ -33,6 +33,10 @@ class Robot:
         self.current_task = None
         self.current_path = None
         self.waypoint_index = 0
+        
+        # Robot rengi (harita görselleştirme için)
+        # None ise varsayılan kırmızı kullanılır
+        self.color = color if color else (255, 100, 100)
         
         # LIDAR sensör sistemi
         self.lidar_handle = None

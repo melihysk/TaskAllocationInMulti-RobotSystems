@@ -227,9 +227,16 @@ class Robot:
             print(f"🗑️  {removed_count} engel haritadan silindi (LIDAR ile tespit edilmedi)")
         
         # SONRA: Yeni engelleri haritaya ekle
+        # (Robot pozisyonuna çok yakın engelleri ekleme - sıkışmayı önlemek için)
         new_obstacles_added = len(obstacles) > 0
         obstacles_added_count = 0
+        robot_safety_radius = 0.35  # Robot pozisyonundan bu mesafe içindeki engeller eklenmez
         for obs_x, obs_y in obstacles:
+            # Robot pozisyonuna çok yakın mı kontrol et
+            dist_to_robot = math.sqrt((obs_x - robot_x)**2 + (obs_y - robot_y)**2)
+            if dist_to_robot < robot_safety_radius:
+                continue  # Bu engeli ekleme, robot pozisyonuna çok yakın
+            
             # Engel eklemeden önce kontrol et (yeni mi?)
             grid_x, grid_y = self.planner.world_to_grid(obs_x, obs_y)
             if not self.planner.obstacle_map.get((grid_x, grid_y), False):
@@ -829,8 +836,9 @@ class Robot:
             self.status = RobotStatus.MOVING
             print(f"🛡️ Robot {self.robot_id}: PATROL görevi başlatıldı ({len(self.current_task.waypoints)} nokta)")
             
-            # İlk noktaya yol planla
+            # İlk noktaya yol planla - target_position'ı da güncelle
             first_point = self.current_task.waypoints[0]
+            self.current_task.target_position = first_point  # target_position'ı senkronize et
             self.plan_path_to_target(first_point[0], first_point[1], show_map=True)
         
         # Mevcut hedef nokta
@@ -854,8 +862,9 @@ class Robot:
             if self.current_task.current_waypoint_index == 0:
                 print(f"🔄 Robot {self.robot_id}: Patrol turu tamamlandı, başa dönüyor...")
             
-            # Sonraki noktaya yol planla
+            # Sonraki noktaya yol planla - target_position'ı da güncelle
             next_point = self.current_task.waypoints[self.current_task.current_waypoint_index]
+            self.current_task.target_position = next_point  # target_position'ı senkronize et
             self.plan_path_to_target(next_point[0], next_point[1], show_map=True)
         
         # PATROL görevi sonsuz döngüde çalışır

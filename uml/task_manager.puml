@@ -1,0 +1,21 @@
+@startuml task_manager
+!include https://raw.githubusercontent.com/guipatriota/dracula-plantuml-theme/v1.0.0/theme.puml
+skinparam classAttributeIconSize 0
+
+class TaskManager {
+  +add_robot(robot)
+  +add_task(task)
+  +remove_task(task_id): bool
+  +create_goto_task(x, y, priority): Task
+  +create_patrol_task(waypoints, priority): Task
+  +create_deliver_task(pickup_x, pickup_y, delivery_x, delivery_y, priority): Task
+  +create_return_task(destination_x, destination_y, return_x, return_y, priority): Task
+  +get_available_robots(): List[Robot]
+  +get_pending_tasks(): List[Task]
+  +assign_tasks()
+  +update()
+  +get_status_summary(): str
+  +shutdown()
+}
+
+@enduml

@@ -92,7 +92,8 @@ if __name__ == "__main__":
     state = {
         'started': False,
         'iteration': 0,
-        'static_obstacle_map': {}  # Ana Harita için statik engeller
+        'static_obstacle_map': {},  # Ana Harita için statik engeller
+        'all_tasks_completed_printed': False  # Tüm görevler tamamlandı mesajı yazdırıldı mı?
     }
     
     # Callback fonksiyonlari
@@ -387,11 +388,17 @@ if __name__ == "__main__":
             # Tum gorevler tamamlandi mi?
             if (len(task_manager.get_pending_tasks()) == 0 and 
                 all(r.is_available() for r in task_manager.robots.values())):
-                print("\nTum gorevler tamamlandi!")
+                # Mesajı sadece bir kez yazdır
+                if not state.get('all_tasks_completed_printed', False):
+                    print("\nTum gorevler tamamlandi!")
+                    state['all_tasks_completed_printed'] = True
                 # Pencereyi kapatma, sadece mesaj göster
                 if visualizer:
                     visualizer.update_task_list()
                 return True  # Simulasyonu durdurma, arayüz açık kalsın
+            else:
+                # Yeni görev eklenirse bayrağı sıfırla
+                state['all_tasks_completed_printed'] = False
             
             # Maksimum iterasyon kontrolu
             if state['iteration'] >= MAX_ITERATIONS:

@@ -1,0 +1,20 @@
+@startuml planner
+!include https://raw.githubusercontent.com/guipatriota/dracula-plantuml-theme/v1.0.0/theme.puml
+skinparam classAttributeIconSize 0
+
+class AStarPlanner {
+  +world_to_grid(x, y): Tuple[int, int]
+  +grid_to_world(grid_x, grid_y): Tuple[float, float]
+  +is_valid(grid_x, grid_y): bool
+  +mark_obstacle(x, y, radius, source)
+  +add_dynamic_obstacle(x, y, radius)
+  +remove_obstacle(grid_x, grid_y, source)
+  +check_and_remove_obstacles_in_range(robot_x, robot_y, robot_orientation, lidar_points, max_range, lidar_horizontal_angle, obstacle_radius): int
+  +find_nearest_reachable_point(start_x, start_y, goal_x, goal_y): Optional[Tuple[float, float]]
+  +print_map(start_x, start_y, goal_x, goal_y, path, robot_id, alt_goal_x, alt_goal_y, iteration, lidar_points, robot_orientation, lidar_scanning_angle, lidar_max_range)
+  +heuristic(a, b): float
+  +get_neighbors(node): List[Tuple[Tuple[int, int], float]]
+  +find_path(start_x, start_y, goal_x, goal_y): Optional[List[Tuple[float, float]]]
+}
+
+@enduml

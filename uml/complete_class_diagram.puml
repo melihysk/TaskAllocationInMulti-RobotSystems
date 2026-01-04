@@ -1,0 +1,103 @@
+@startuml complete_class_diagram
+skinparam backgroundColor white
+skinparam classAttributeIconSize 0
+skinparam packageStyle rect
+skinparam shadowing false
+skinparam defaultFontName Arial
+skinparam classBorderColor #333333
+skinparam classBackgroundColor #FEFEFE
+skinparam classArrowColor #555555
+skinparam packageBorderColor #666666
+skinparam packageBackgroundColor #F5F5F5
+
+title Multi-Robot Task Allocation System
+
+' ============================================
+' ENUMS
+' ============================================
+enum TaskStatus {
+  PENDING
+  ASSIGNED
+  IN_PROGRESS
+  COMPLETED
+  FAILED
+}
+
+enum RobotStatus {
+  IDLE
+  MOVING
+  BUSY
+  ERROR
+}
+
+enum TaskType {
+  GOTO
+  PATROL
+  DELIVER
+  RETURN
+}
+
+' ============================================
+' CORE CLASSES
+' ============================================
+class Task {
+  +task_id: str
+  +task_type: TaskType
+  +priority: int
+  +status: TaskStatus
+  --
+  +start()
+  +complete()
+  +fail()
+}
+
+class Robot {
+  +robot_id: str
+  +status: RobotStatus
+  +planner: AStarPlanner
+  --
+  +get_position()
+  +assign_task(task)
+  +execute_task()
+  +is_available(): bool
+}
+
+class TaskManager {
+  +robots: List[Robot]
+  +tasks: List[Task]
+  --
+  +add_robot(robot)
+  +add_task(task)
+  +assign_tasks()
+  +update()
+}
+
+class AStarPlanner {
+  +obstacle_map: ndarray
+  --
+  +find_path(start, goal)
+  +mark_obstacle(x, y)
+  +is_valid(x, y): bool
+}
+
+class MapVisualizer <<Singleton>> {
+  +update_map()
+  +update_robot_selector()
+  +set_callbacks()
+}
+
+' ============================================
+' RELATIONSHIPS
+' ============================================
+TaskManager "1" o-- "*" Robot
+TaskManager "1" o-- "*" Task
+Robot --> Task : executes
+Robot --> AStarPlanner : uses
+MapVisualizer ..> Robot : visualizes
+MapVisualizer ..> Task : displays
+
+Task --> TaskStatus
+Task --> TaskType
+Robot --> RobotStatus
+
+@enduml

@@ -1,0 +1,85 @@
+@startuml usecase_diagram
+top to bottom direction
+skinparam backgroundColor white
+skinparam actorBorderColor #333333
+skinparam usecaseBorderColor #333333
+skinparam usecaseBackgroundColor #FEFEFE
+skinparam arrowColor #555555
+skinparam shadowing false
+skinparam defaultFontName Arial
+
+title Multi-Robot Task Allocation System - Use Case Diagram
+
+' ============================================
+' ACTORS
+' ============================================
+actor "Operator" as operator
+actor "CoppeliaSim" as sim
+
+' ============================================
+' SYSTEM BOUNDARY
+' ============================================
+rectangle "MRTA System" {
+  
+  ' Task Management
+  usecase "Create Task" as UC1
+  usecase "Delete Task" as UC2
+  usecase "View Task List" as UC3
+  
+  ' Simulation Control
+  usecase "Start Simulation" as UC4
+  usecase "Pause Simulation" as UC5
+  usecase "Stop Simulation" as UC6
+  
+  ' Monitoring
+  usecase "View Map" as UC7
+  usecase "Select Robot" as UC8
+  usecase "Monitor Robot Status" as UC9
+  
+  ' Robot Operations
+  usecase "Assign Task to Robot" as UC10
+  usecase "Execute Task" as UC11
+  usecase "Plan Path (A*)" as UC12
+  usecase "Navigate to Position" as UC13
+  usecase "Detect Obstacles" as UC14
+  
+  ' Simulation Interface
+  usecase "Get Robot Position" as UC16
+  usecase "Read LIDAR Data" as UC17
+  usecase "Control Robot Movement" as UC18
+}
+
+' ============================================
+' OPERATOR RELATIONSHIPS
+' ============================================
+operator --> UC1
+operator --> UC2
+operator --> UC3
+operator --> UC4
+operator --> UC5
+operator --> UC6
+operator --> UC7
+operator --> UC8
+operator --> UC9
+
+' ============================================
+' SYSTEM INTERNAL FLOW
+' ============================================
+UC4 --> UC10
+UC10 ..> UC12 : <<include>>
+UC10 --> UC11
+UC11 ..> UC13 : <<include>>
+UC13 ..> UC14 : <<include>>
+
+' ============================================
+' COPPELIASIM RELATIONSHIPS
+' ============================================
+UC12 ..> UC16 : <<include>>
+UC14 ..> UC17 : <<include>>
+UC13 ..> UC18 : <<include>>
+
+sim --> UC16
+sim --> UC17
+sim --> UC18
+
+@enduml

@@ -1,0 +1,28 @@
+@startuml packages
+!include https://raw.githubusercontent.com/guipatriota/dracula-plantuml-theme/v1.0.0/theme.puml
+skinparam packageStyle rect
+
+package "constants" as constants {}
+package "map_visualizer" as map_visualizer {}
+package "planner" as planner {}
+package "robot" as robot {}
+package "task" as task {}
+package "task_manager" as task_manager {}
+package "utils" as utils {}
+package "coppeliasim_zmqremoteapi_client" as coppeliasim_zmqremoteapi_client {}
+package "PyQt5" as PyQt5 {}
+map_visualizer --> PyQt5
+map_visualizer --> robot
+map_visualizer --> task
+planner --> robot
+robot --> planner
+robot --> constants
+robot --> task
+task --> constants
+task --> robot
+task_manager --> constants
+task_manager --> task
+task_manager --> robot
+utils --> planner
+utils --> constants
+@enduml

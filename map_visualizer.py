@@ -80,7 +80,10 @@ class MapCanvas(QWidget):
         self.grid_offset_y = GRID_OFFSET_Y
         
         # Minimum boyut ayarla (çok küçülmesin)
-        self.setMinimumSize(400, 400)
+        self.setMinimumSize(200, 200)
+        
+        # Size policy - pencere boyutuyla birlikte genişle
+        self.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Expanding)
         
         # Mouse tracking için
         self.setMouseTracking(True)  # Mouse hareketini izle
@@ -580,7 +583,8 @@ class MainMapCanvas(MapCanvas):
     
     def __init__(self, grid_size_x: int, grid_size_y: int):
         super().__init__(grid_size_x, grid_size_y)
-        self.setMinimumSize(300, 300)
+        self.setMinimumSize(150, 150)
+        self.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Expanding)
     
     def paintEvent(self, event):
         """Ana Harita - Basitleştirilmiş çizim"""
@@ -606,7 +610,7 @@ class MainMapCanvas(MapCanvas):
         
         cell_size_x = available_width / self.grid_size_x
         cell_size_y = available_height / self.grid_size_y
-        self.cell_size = min(cell_size_x, cell_size_y, 15)  # Maksimum 15 piksel
+        self.cell_size = min(cell_size_x, cell_size_y)  # Pencere boyutuyla orantılı
         
         if self.cell_size < 1:
             self.cell_size = 1
@@ -717,7 +721,8 @@ class LocalMapCanvas(MapCanvas):
     def __init__(self, grid_size_x: int, grid_size_y: int):
         super().__init__(grid_size_x, grid_size_y)
         self.selected_robot_id = None
-        self.setMinimumSize(300, 300)
+        self.setMinimumSize(150, 150)
+        self.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Expanding)
         # Her robotun kendi engel haritası
         self.robot_obstacle_maps = {}  # {robot_id: obstacle_map}
     
@@ -784,7 +789,7 @@ class LocalMapCanvas(MapCanvas):
         
         cell_size_x = available_width / self.grid_size_x
         cell_size_y = available_height / self.grid_size_y
-        self.cell_size = min(cell_size_x, cell_size_y, 15)
+        self.cell_size = min(cell_size_x, cell_size_y)  # Pencere boyutuyla orantılı
         
         if self.cell_size < 1:
             self.cell_size = 1
@@ -990,7 +995,7 @@ class MapVisualizer(QMainWindow):
         
         # Splitter: Haritalar ve Görev Paneli yan yana
         splitter = QSplitter(Qt.Horizontal)
-        main_layout.addWidget(splitter)
+        main_layout.addWidget(splitter, 1)  # Stretch=1: Haritalar pencere ile birlikte büyüsün
         
         # ===== İKİLİ HARİTA CONTAINER =====
         maps_container = QWidget()
@@ -1000,64 +1005,29 @@ class MapVisualizer(QMainWindow):
         
         # ----- ANA HARİTA (Sol) -----
         main_map_widget = QWidget()
+        main_map_widget.setMinimumWidth(250)  # Minimum genişlik
         main_map_layout = QVBoxLayout()
         main_map_layout.setContentsMargins(0, 0, 0, 0)
         main_map_widget.setLayout(main_map_layout)
         
         # Ana Harita Canvas
         self.main_canvas = MainMapCanvas(grid_size_x, grid_size_y)
-        main_map_layout.addWidget(self.main_canvas)
+        main_map_layout.addWidget(self.main_canvas, 1)  # Stretch ile genişle
         
-        maps_layout.addWidget(main_map_widget)
+        maps_layout.addWidget(main_map_widget, 1)  # Eşit stretch faktörü
         
         # ----- LOCAL HARİTA (Sağ) -----
         local_map_widget = QWidget()
+        local_map_widget.setMinimumWidth(250)  # Minimum genişlik
         local_map_layout = QVBoxLayout()
         local_map_layout.setContentsMargins(0, 0, 0, 0)
         local_map_widget.setLayout(local_map_layout)
         
         # Local Harita Canvas
         self.local_canvas = LocalMapCanvas(grid_size_x, grid_size_y)
-        local_map_layout.addWidget(self.local_canvas)
+        local_map_layout.addWidget(self.local_canvas, 1)  # Stretch ile genişle
         
-        # Robot Seçici (Local Harita altında)
-        robot_selector_layout = QHBoxLayout()
-        robot_selector_label = QLabel("Robot Seç:")
-        robot_selector_label.setFont(QFont('Arial', 10, QFont.Bold))
-        robot_selector_label.setStyleSheet("color: #673AB7;")
-        self.robot_selector = QComboBox()
-        self.robot_selector.setMinimumWidth(100)
-        self.robot_selector.setStyleSheet("""
-            QComboBox {
-                background-color: #f5f5f5;
-                border: 2px solid #673AB7;
-                border-radius: 5px;
-                padding: 5px 10px;
-                font-size: 11px;
-                font-weight: bold;
-            }
-            QComboBox:hover {
-                border-color: #9C27B0;
-            }
-            QComboBox::drop-down {
-                border: none;
-                width: 20px;
-            }
-            QComboBox::down-arrow {
-                image: none;
-                border-left: 5px solid transparent;
-                border-right: 5px solid transparent;
-                border-top: 6px solid #673AB7;
-                margin-right: 5px;
-            }
-        """)
-        self.robot_selector.currentTextChanged.connect(self._on_robot_selected)
-        robot_selector_layout.addWidget(robot_selector_label)
-        robot_selector_layout.addWidget(self.robot_selector)
-        robot_selector_layout.addStretch()
-        local_map_layout.addLayout(robot_selector_layout)
-        
-        maps_layout.addWidget(local_map_widget)
+        maps_layout.addWidget(local_map_widget, 1)  # Eşit stretch faktörü
         
         # Eski canvas referansı için uyumluluk - bağımsız canvas (Local Harita'yı etkilememek için)
         # Bu canvas görünmez ama eski kodun çağrılarını yakalar
@@ -1205,7 +1175,7 @@ class MapVisualizer(QMainWindow):
         # Scroll area for task cards
         self.task_scroll_area = QScrollArea()
         self.task_scroll_area.setWidgetResizable(True)
-        self.task_scroll_area.setMaximumHeight(180)
+        self.task_scroll_area.setMinimumHeight(80)  # Minimum yükseklik
         self.task_scroll_area.setStyleSheet("""
             QScrollArea {
                 background-color: #f8f9fa;
@@ -1250,7 +1220,9 @@ class MapVisualizer(QMainWindow):
         
         task_list_layout.addWidget(self.task_scroll_area)
         task_list_group.setLayout(task_list_layout)
-        main_layout.addWidget(task_list_group)
+        task_list_group.setMinimumHeight(100)  # Minimum yükseklik
+        task_list_group.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Expanding)
+        main_layout.addWidget(task_list_group, 1)  # Stretch=1: Pencere ile birlikte büyüsün
         
         # Başlangıç pencere boyutu (ikili harita için daha geniş)
         if initial_width is None:
@@ -1477,6 +1449,57 @@ class MapVisualizer(QMainWindow):
         """)
         create_task_btn.clicked.connect(self._create_task)
         task_layout.addWidget(create_task_btn)
+        
+        # Yerel Harita Robot Seçimi
+        robot_selector_group = QGroupBox("Yerel Harita Robotu")
+        robot_selector_group.setStyleSheet("""
+            QGroupBox {
+                font-size: 11px;
+                font-weight: bold;
+                border: 2px solid #673AB7;
+                border-radius: 5px;
+                margin-top: 8px;
+                padding-top: 5px;
+            }
+            QGroupBox::title {
+                subcontrol-origin: margin;
+                left: 8px;
+                padding: 0 3px;
+                color: #673AB7;
+            }
+        """)
+        robot_selector_layout = QHBoxLayout()
+        robot_selector_layout.setContentsMargins(5, 5, 5, 5)
+        self.robot_selector = QComboBox()
+        self.robot_selector.setMinimumWidth(120)
+        self.robot_selector.setStyleSheet("""
+            QComboBox {
+                background-color: #f5f5f5;
+                border: 2px solid #673AB7;
+                border-radius: 5px;
+                padding: 5px 10px;
+                font-size: 11px;
+                font-weight: bold;
+            }
+            QComboBox:hover {
+                border-color: #9C27B0;
+            }
+            QComboBox::drop-down {
+                border: none;
+                width: 20px;
+            }
+            QComboBox::down-arrow {
+                image: none;
+                border-left: 5px solid transparent;
+                border-right: 5px solid transparent;
+                border-top: 6px solid #673AB7;
+                margin-right: 5px;
+            }
+        """)
+        self.robot_selector.currentTextChanged.connect(self._on_robot_selected)
+        robot_selector_layout.addWidget(self.robot_selector)
+        robot_selector_group.setLayout(robot_selector_layout)
+        task_layout.addWidget(robot_selector_group)
         
         task_layout.addStretch()
         

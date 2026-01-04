@@ -453,8 +453,8 @@ class AStarPlanner:
         goal = self.world_to_grid(goal_x, goal_y)
         
         if not self.is_valid(*start):
-            print("⚠ Başlangıç noktası geçersiz!")
-            return None
+                print("⚠ Başlangıç noktası geçersiz!")
+                return None
         
         if not self.is_valid(*goal):
             print("⚠ Hedef nokta geçersiz (engel var)!")

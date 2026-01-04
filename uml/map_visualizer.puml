@@ -1,0 +1,62 @@
+@startuml map_visualizer
+!include https://raw.githubusercontent.com/guipatriota/dracula-plantuml-theme/v1.0.0/theme.puml
+skinparam classAttributeIconSize 0
+
+class MapCanvas {
+  +update_map(obstacle_map, start_grid, goal_grid, path_grids, robot_id, status_text, alt_goal_grid, debug_info, removed_cells, lidar_points, robot_position, robot_orientation, lidar_scanning_angle, lidar_max_range, task_goals)
+  +update_robot_data(robot_id, position, grid_pos, path_grids, color, orientation, lidar_points)
+  +clear_robots_data()
+  +world_to_screen(world_x, world_y, offset_x, offset_y, cell_size): Tuple[float, float]
+  +grid_to_world(grid_x, grid_y): Tuple[float, float]
+  +world_to_grid(world_x, world_y): Tuple[int, int]
+  +screen_to_world(screen_x, screen_y): Optional[Tuple[float, float]]
+  +set_click_callback(callback)
+  +screen_to_grid(screen_x, screen_y): Optional[Tuple[int, int]]
+  +mouseMoveEvent(event)
+  +leaveEvent(event)
+  +mousePressEvent(event)
+  +is_cell_in_lidar_area(grid_x, grid_y): bool
+  +paintEvent(event)
+}
+
+class MainMapCanvas {
+  +paintEvent(event)
+}
+
+class LocalMapCanvas {
+  +mousePressEvent(event)
+  +mouseMoveEvent(event)
+  +leaveEvent(event)
+  +update_robot_obstacle_map(robot_id, obstacle_map)
+  +set_selected_robot(robot_id)
+  +get_selected_robot_data()
+  +paintEvent(event)
+  +_is_in_lidar_area(grid_x, grid_y, robot_pos, robot_orient): bool
+}
+
+class MapVisualizer {
+  +get_instance(cls, grid_size_x, grid_size_y, initial_width, initial_height, position_x, position_y)
+  +_on_robot_selected(robot_id)
+  +update_robot_selector(robot_ids)
+  +get_selected_robot(): str
+  +_create_task_panel(): QWidget
+  +_enable_coordinate_selection()
+  +_on_map_click(x, y)
+  +_create_task()
+  +set_callbacks(start_callback, pause_callback, stop_callback, update_callback, create_task_callback, get_tasks_callback, delete_task_callback)
+  +update_task_list(tasks)
+  +_create_task_card(task)
+  +_delete_task(task_id)
+  +update_task_goals_on_map()
+  +on_start_clicked()
+  +on_pause_clicked()
+  +on_stop_clicked()
+  +simulation_step()
+  +update_map(obstacle_map, start_grid, goal_grid, path_grids, robot_id, status_text, alt_goal_grid, debug_info, removed_cells, lidar_points, robot_position, robot_orientation, lidar_scanning_angle, lidar_max_range, task_goals)
+  +update_debug_panel(debug_info)
+  +closeEvent(event)
+  -_instance
+  -_lock
+}
+
+@enduml

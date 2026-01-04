@@ -1,0 +1,14 @@
+@startuml task
+!include https://raw.githubusercontent.com/guipatriota/dracula-plantuml-theme/v1.0.0/theme.puml
+skinparam classAttributeIconSize 0
+
+class Task {
+  +assign_to_robot(robot_id)
+  +start()
+  +complete()
+  +fail()
+  +get_duration(): Optional[float]
+  +__repr__()
+}
+
+@enduml

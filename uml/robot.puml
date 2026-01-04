@@ -1,0 +1,35 @@
+@startuml robot
+!include https://raw.githubusercontent.com/guipatriota/dracula-plantuml-theme/v1.0.0/theme.puml
+skinparam classAttributeIconSize 0
+
+class Robot {
+  +get_position(): Tuple[float, float, float]
+  +get_2d_position(): Tuple[float, float]
+  +get_orientation(): float
+  +_load_lidar()
+  +read_lidar(): List[Tuple[float, float, float]]
+  +detect_obstacles_from_lidar(force_scan): List[Tuple[float, float]]
+  +update_map_with_lidar(show_map)
+  +has_close_obstacle(): bool
+  +get_min_lidar_distance(): float
+  +stop()
+  +assign_task(task): bool
+  +plan_path_to_target(target_x, target_y, show_map): bool
+  +is_path_blocked(): bool
+  +is_path_still_valid(): bool
+  +handle_blocked_path(): bool
+  +check_goal_blocked(): bool
+  +handle_blocked_goal(): bool
+  +move_to_waypoint(target_x, target_y): float
+  +navigate_to_position(target_x, target_y): bool
+  +execute_goto_task(): bool
+  +execute_patrol_task(): bool
+  +execute_deliver_task(): bool
+  +execute_return_task(): bool
+  +execute_task(): bool
+  +is_available(): bool
+  +get_distance_to(x, y): float
+  +__repr__()
+}
+
+@enduml

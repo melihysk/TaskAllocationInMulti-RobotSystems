@@ -26,3 +26,16 @@ htmlcov/
 *.egg-info/
 dist/
 build/
+
+# Generated UML output (regenerate from .puml sources)
+out/
+
+# PlantUML source files
+uml/
+
+# Design report (internal document)
+design_report.md
+
+# OS files
+.DS_Store
+Thumbs.db

@@ -16,13 +16,8 @@ Günümüzde endüstriyel otomasyon, akıllı lojistik, depo yönetimi ve arama-
 |----------|----------|
 | A* | A-Star (Yol planlama algoritması) |
 | API | Application Programming Interface (Uygulama Programlama Arayüzü) |
-| DC | Direct Current (Doğru Akım) |
 | FOV | Field of View (Görüş Açısı) |
-| FPS | Frames Per Second (Saniyedeki Kare Sayısı) |
-| f(n) | A* algoritmasında toplam maliyet fonksiyonu |
-| g(n) | Başlangıçtan mevcut düğüme olan gerçek maliyet |
 | GUI | Graphical User Interface (Grafiksel Kullanıcı Arayüzü) |
-| h(n) | Heuristic fonksiyon (Tahmini maliyet) |
 | IA | Instantaneous Assignment (Anlık Atama) |
 | IDE | Integrated Development Environment (Tümleşik Geliştirme Ortamı) |
 | LIDAR | Light Detection and Ranging (Lazer Tabanlı Mesafe Ölçüm Sensörü) |
@@ -30,15 +25,10 @@ Günümüzde endüstriyel otomasyon, akıllı lojistik, depo yönetimi ve arama-
 | MRS | Multi-Robot Systems (Çoklu Robot Sistemleri) |
 | MRTA | Multi-Robot Task Allocation (Çoklu Robot Görev Atama) |
 | MT | Multi-Task (Çok Görevli Robotlar) |
-| NP-Hard | Non-deterministic Polynomial-time Hard (Karmaşıklık Sınıfı) |
-| ODE | Open Dynamics Engine (Açık Dinamik Motoru) |
-| P3DX | Pioneer 3-DX (Robot Modeli) |
-| R | Robot Kümesi |
 | ROS | Robot Operating System (Robot İşletim Sistemi) |
 | SLAM | Simultaneous Localization and Mapping (Eşzamanlı Konumlama ve Haritalama) |
 | SR | Single-Robot (Tek Robotlu Görevler) |
 | ST | Single-Task (Tek Görevli Robotlar) |
-| T | Görev Kümesi |
 | TA | Time-extended Assignment (Zaman Planlamalı Atama) |
 | ZMQ | ZeroMQ (Dağıtık Mesajlaşma Kütüphanesi) |
 
@@ -56,7 +46,7 @@ Bu tasarım çalışmasının amacı, simülasyon ortamında MRS için otonom g�
 
 Projede CoppeliaSim simülasyon platformu kullanılarak Pioneer P3DX robot modelleri ile gerçekçi bir test ortamı oluşturulmuştur. Görev atama için merkezi bir Task Manager mimarisi benimsenmiş olup, robotlara görev ataması "En Yakın Robot" (Greedy) yaklaşımı ile gerçekleştirilmektedir. Yol planlama algoritması olarak A* tercih edilmiş ve robotlar üzerindeki 2D LIDAR (Light Detection and Ranging) sensörleri ile dinamik engel algılama sağlanmıştır. Robotların yol üzerinde yeni engeller tespit etmesi durumunda anlık yeniden planlama (re-planning) mekanizması devreye girmektedir.
 
-Geliştirilen sistem Python programlama dili ile kodlanmış ve PyQt5 kütüphanesi kullanılarak gerçek zamanlı görselleştirme arayüzü (GUI - Graphical User Interface) oluşturulmuştur. Bu tasarım çalışması ile otonom robot sistemlerinin simülasyon ortamında başarıyla test edilebileceği ortaya konmuş olup, yapılan testler sonucunda robotların statik ortamlarda %100 başarı oranıyla hedefe ulaştığı, dinamik engellere karşı güvenli mesafeyi koruyarak çarpışmasız navigasyon gerçekleştirdiği ve A* algoritmasının 50x50 grid boyutunda 50ms altında yol bulabildiği gözlemlenmiştir. Ayrıca, gerçek dünya uygulamalarına geçişte ROS entegrasyonu ve dağıtık mimari kullanımı değerlendirilmektedir.
+Geliştirilen sistem Python programlama dili ile kodlanmış ve PyQt5 kütüphanesi kullanılarak gerçek zamanlı görselleştirme arayüzü (GUI) oluşturulmuştur. Bu tasarım çalışması ile otonom robot sistemlerinin simülasyon ortamında başarıyla test edilebileceği ortaya konmuş olup, yapılan testler sonucunda robotların statik ortamlarda %100 başarı oranıyla hedefe ulaştığı, dinamik engellere karşı güvenli mesafeyi koruyarak çarpışmasız navigasyon gerçekleştirdiği ve A* algoritmasının 50x50 grid boyutunda 50ms altında yol bulabildiği gözlemlenmiştir. Ayrıca, gerçek dünya uygulamalarına geçişte ROS (Robot Operating System) entegrasyonu ve dağıtık mimari kullanımı değerlendirilmektedir.
 
 
 
@@ -85,8 +75,11 @@ Endüstri 4.0 ve akıllı depo uygulamaları, lojistik, arama-kurtarma ve gözet
 4.  **İzleme ve Görselleştirme:** Sistemin anlık durumunun (robot konumları, görev durumları, harita) görsel bir arayüz üzerinden takip edilmesi.
 5.  **Ölçeklenebilirlik:** Sisteme kolayca yeni robot veya görev türlerinin eklenebilmesi.
 
-### 1.5 Raporun Organizasyonu
-Bu rapor, projenin teorik altyapısından pratik uygulama detaylarına kadar tüm süreçlerini kapsar. Bölüm 2'de çoklu robot sistemleri ve kullanılan algoritmalarla ilgili literatür taraması sunulmuştur. Bölüm 3'te sistem gereksinimleri analiz edilmiş, Bölüm 4'te ise sistemin mimari tasarımı detaylandırılmıştır. Bölüm 5 ve 6, sırasıyla simülasyon ortamını ve yazılım uygulama detaylarını içerir. Son bölümlerde ise test sonuçları, tartışma ve gelecek çalışmalar yer almaktadır.
+### 1.5 Proje Zaman Çizelgesi
+
+Proje, 29 Eylül 2025 tarihinde başlamış olup 29 Aralık 2025 tarihinde tamamlanmıştır. Toplam 13 haftalık süreç aşağıdaki aşamaları kapsamaktadır:
+
+**[WORD'E EKLENECEK: Şekil 1.1 Proje Gantt Şeması]**
 
 ---
 
@@ -105,7 +98,7 @@ Siwek vd. [10] tarafından yapılan çalışmada, yapay empatik bir robot sürü
 ### 2.3 Görev Atama Problemleri (Task Allocation)
 MRTA problemi, bir küme görevin ($T$) bir küme robota ($R$) belirli kısıtlar altında ve belirli bir amaç fonksiyonunu (örneğin toplam süreyi minimize etmek) optimize edecek şekilde atanmasıdır. Gerkey ve Matarić [4] tarafından önerilen ve literatürde yaygın olarak kabul gören taksonomi, MRTA problemlerini üç eksende sınıflandırmaktadır:
 
-**[WORD'E EKLENECEK: Şekil 2 - MRTA Taksonomisi Diyagramı]**
+**[WORD'E EKLENECEK: Şekil 2.1 MRTA problemleri için genel taksonomi diyagramı]**
 
 1.  **Tek Görevli (ST) vs. Çok Görevli (MT) Robotlar:** Bir robot aynı anda bir iş mi yoksa birden fazla iş mi yapabilir? (Bu projede ST yaklaşımı benimsenmiştir).
 2.  **Tek Robotlu (SR) vs. Çok Robotlu (MR) Görevler:** Bir görev tek robotla mı yoksa birden fazla robotla mı yapılır? (Bu projede SR yaklaşımı benimsenmiştir).
@@ -135,7 +128,7 @@ Son yıllarda, Genetik Algoritmalar (GA), Parçacık Sürü Optimizasyonu (PSO),
 
 MRTA sistemlerinin değerlendirilmesinde kullanılan temel ölçütler üç ana kategoride incelenmektedir:
 
-**[WORD'E EKLENECEK: Şekil 4 - MRTA Ölçütleri Diyagramı]**
+**[WORD'E EKLENECEK: Şekil 2.2 MRTA sistemlerini etkileyen temel ölçütlerin diyagramı]**
 
 #### 2.5.1 Robot Özellikleri
 - **Homojen (Homogeneous):** Tüm robotlar aynı yeteneklere sahiptir. Görev ataması sadece konum ve müsaitlik durumuna göre yapılır. Bu projede homojen robot yaklaşımı benimsenmiştir.
@@ -178,10 +171,12 @@ Modern robotik sistemlerde, farklı sensörlerden (LIDAR, kamera, ultrasonik, IM
 ### 2.8 Simülasyon Ortamları
 
 #### 2.8.1 CoppeliaSim (V-REP)
-CoppeliaSim (eski adıyla V-REP), robotik araştırmalarda yaygın olarak kullanılan bir simülasyon platformudur. Bullet, Newton ve ODE gibi farklı fizik motorlarını desteklemesi, zengin sensör ve aktüatör kütüphanesi, ve ZMQ tabanlı Remote API ile dış uygulamalarla entegrasyonu sayesinde tercih edilmektedir [9].
+CoppeliaSim (eski adıyla V-REP), robotik araştırmalarda yaygın olarak kullanılan bir simülasyon platformudur. Bullet, Newton ve ODE (Open Dynamics Engine) gibi farklı fizik motorlarını desteklemesi, zengin sensör ve aktüatör kütüphanesi, ve ZMQ (ZeroMQ) tabanlı Remote API (Application Programming Interface) ile dış uygulamalarla entegrasyonu sayesinde tercih edilmektedir [9].
 
 #### 2.8.2 Alternatif Simülasyon Ortamları
-Gazebo (ROS ile entegre), Webots ve MATLAB/Simulink robotik araştırmalarda kullanılan diğer popüler simülasyon platformlarıdır. Bu projede CoppeliaSim'in tercih edilmesinin başlıca nedenleri arasında kolay kurulum, çapraz platform desteği ve Python ile güçlü entegrasyonu yer almaktadır.
+Gazebo (ROS ile entegre), Webots ve MATLAB/Simulink robotik araştırmalarda kullanılan diğer popüler simülasyon platformlarıdır. Gazebo, yüksek doğruluklu fizik motorları ve ROS entegrasyonu açısından güçlü bir simülatör olsa da, bu projede öncelik dinamik etkileşim doğruluğu değil, çoklu mobil robot sistemlerinde görev atama algoritmalarının, rota planlama stratejilerinin ve senaryo bazlı karar mekanizmalarının hızlı şekilde doğrulanmasıydı.
+
+CoppeliaSim; entegre sahne editörü, hazır sensör modelleri ve çoklu robotları tek bir simülasyon ortamında senkron şekilde kontrol edebilme yeteneği sayesinde, algoritmaların davranışsal analizini kısa sürede gerçekleştirmeye imkân tanımaktadır. Bu da geliştirme sürecinde iterasyon hızını artırarak deneysel çalışmaları daha verimli hâle getirmektedir. Ayrıca kolay kurulum, çapraz platform desteği ve Python ile güçlü entegrasyonu, CoppeliaSim'in bu projede tercih edilmesinin başlıca nedenleri arasında yer almaktadır.
 
 ### 2.9 Engelden Kaçınma Stratejileri
 
@@ -195,11 +190,12 @@ Bu projede benimsenen yaklaşım, A* ile global planlama yapılması ve LIDAR il
 
 ## 3. Sistem Gereksinimleri Analizi
 
-Bu bölümde, çoklu robot görev atama sisteminin başarılı bir şekilde gerçeklenmesi için belirlenen fonksiyonel ve fonksiyonel olmayan gereksinimler detaylı olarak sunulmaktadır.
 
 ### 3.1 Fonksiyonel Gereksinimler
 
 Sistemin sağlaması gereken temel işlevler aşağıdaki tabloda özetlenmiştir:
+
+**[WORD'E EKLENECEK: Tablo 3.1 Fonksiyonel Gereksinimler]**
 
 | ID | Gereksinim | Açıklama |
 |----|------------|----------|
@@ -216,6 +212,8 @@ Sistemin sağlaması gereken temel işlevler aşağıdaki tabloda özetlenmişti
 
 Sistemin kalite özelliklerini tanımlayan fonksiyonel olmayan gereksinimler:
 
+**[WORD'E EKLENECEK: Tablo 3.2 Fonksiyonel Olmayan Gereksinimler]**
+
 | ID | Kategori | Gereksinim | Kabul Kriteri |
 |----|----------|------------|---------------|
 | NFR-01 | Performans | Yol planlama algoritması kabul edilebilir sürede yanıt vermelidir. | A* algoritması 1 saniyenin altında yol hesaplamalıdır. |
@@ -229,6 +227,8 @@ Sistemin kalite özelliklerini tanımlayan fonksiyonel olmayan gereksinimler:
 ### 3.3 Sistem Kısıtlamaları
 
 Projenin geliştirilmesi ve çalıştırılması sırasında dikkate alınması gereken teknik kısıtlamalar:
+
+**[WORD'E EKLENECEK: Tablo 3.3 Sistem Kısıtlamaları]**
 
 | Kategori | Kısıtlama | Gerekçe |
 |----------|-----------|---------|
@@ -249,7 +249,7 @@ Proje, **Modüler Mimarisi** esas alınarak geliştirilmiştir. Sistem, sorumlul
 #### 4.1.1 Genel Sistem Mimarisi Blok Şeması
 Sistem hiyerarşik bir yapıdadır. Aşağıdaki blok şemasında sistemin ana bileşenleri ve aralarındaki veri akışı gösterilmektedir:
 
-**[WORD'E EKLENECEK: Şekil 1 - Sistem Blok Şeması]**
+**[WORD'E EKLENECEK: Şekil 4.1 Sistem Blok Şeması]**
 
 ```
 ╔═══════════════════════════════════════════════════════════════════════════════╗
@@ -354,11 +354,9 @@ Sistem hiyerarşik bir yapıdadır. Aşağıdaki blok şemasında sistemin ana b
     *   `assign_to_robot()`, `start()`, `complete()`, `fail()`: Durum geçiş metodları.
     *   `get_duration()`: Görev süresini hesaplar.
 
-**[WORD'E EKLENECEK: Şekil X - UML Kullanım Senaryosu (Use Case) Diyagramı]**
+**[WORD'E EKLENECEK: Şekil 4.2 UML Kullanım Senaryosu (Use Case) Diyagramı]**
 
-**[WORD'E EKLENECEK: Şekil 3 - UML Sınıf Diyagramı]**
-
-*Şekil 3'te TaskManager, Robot, AStarPlanner ve Task sınıfları arasındaki ilişkiler (aggregation, composition, dependency) gösterilmektedir.*
+**[WORD'E EKLENECEK: Şekil 4.3 UML Sınıf Diyagramı]**
 
 ### 4.2 Algoritma Tasarımı
 
@@ -398,174 +396,521 @@ Yol planlama iki aşamalıdır:
 
 ---
 
-## 5. Simülasyon Ortamı
+## 5. Simülasyon ve Uygulama Ortamı
 
 ### 5.1 Simülasyon Platformu: CoppeliaSim
-Projede simülasyon ortamı olarak **CoppeliaSim** (eski adıyla V-REP) kullanılmıştır. CoppeliaSim, yüksek doğruluklu fizik motorları (Bullet, Newton, ODE - Open Dynamics Engine) ve zengin sensör kütüphanesi ile robotik araştırmalarında "de facto" standartlardan biridir. Projede robotların fiziksel davranışlarını (sürtünme, çarpışma, kütle) simüle etmek için **Bullet 2.78** fizik motoru tercih edilmiştir. İletişim, **ZMQ (ZeroMQ)** tabanlı Remote API ile sağlanmıştır; bu sayede Python kodu ile simülasyon arasında senkron ve hızlı veri akışı elde edilmiştir.
+
+Bu çalışmada, Çoklu Robot Sistemlerinde Görev Atama probleminin test edilmesi ve doğrulanması amacıyla Bölüm 2.8.1'de detaylı olarak incelenen **CoppeliaSim** simülasyon ortamı kullanılmıştır.
+
+#### 5.1.1 CoppeliaSim Kurulumu
+
+CoppeliaSim, resmi web sitesinden (https://www.coppeliarobotics.com) Linux işletim sistemleri için paket halinde indirilmiştir. Kurulum süreci herhangi bir derleyici veya ek bağımlılık gerektirmeden, indirilen arşivin açılması ve çalıştırılabilir dosyanın başlatılması ile tamamlanmaktadır. Bu sayede **Ubuntu 24.04 LTS** işletim sistemi üzerinde hızlı ve sorunsuz bir şekilde kurulmuştur.
+
+**Kurulum adımları:**
+1. CoppeliaSim Edu sürümü (v4.5+) resmi siteden `.tar.xz` formatında indirilmiştir.
+2. İndirilen arşiv dosyası `tar -xvf CoppeliaSim_Edu_V4_5_*.tar.xz` komutuyla ayıklanmıştır.
+3. Ayıklanan klasör içindeki `coppeliaSim.sh` dosyası çalıştırılarak simülasyon ortamı başlatılmıştır.
+4. Python ile iletişim için `pip install coppeliasim-zmqremoteapi-client` komutu ile ZMQ Remote API istemcisi kurulmuştur.
+
+
+#### 5.1.2 Simülasyon Ortamının Yapılandırılması
+
+Kurulumun ardından simülasyon sahnesi oluşturulmuş ve çoklu mobil robotlar ortama eklenmiştir. Sahne yapılandırma süreci aşağıdaki adımları içermektedir:
+
+**Sahne Oluşturma:**
+1. CoppeliaSim açıldıktan sonra `File > New scene` ile boş bir sahne oluşturulmuştur.
+2. Zemin (floor) olarak `Models > Environment > Floors` altından ızgaralı (checkered) zemin modeli sahneye sürüklenmiştir.
+
+**Engel Nesnelerinin Eklenmesi:**
+1. Duvar engelleri için `Models > Infrastructure > Walls` altından hazır duvar modelleri sahneye sürüklenmiştir.
+2. Her duvar engeli için konum ve yönelim parametreleri manuel olarak ayarlanmıştır.
+3. Farklı açılarda ve konumlarda birden fazla duvar yerleştirilerek labirent benzeri bir ortam oluşturulmuştur.
+
+Simülasyon ortamında görev noktaları ve engeller tanımlanarak, gerçek hayata yakın senaryolar oluşturulmuştur. Bu sayede görev atama ve rota planlama algoritmalarının farklı koşullar altında test edilmesi mümkün olmuştur.
+
+#### 5.1.3 Robot Modelinin Eklenmesi ve Yapılandırılması
+
+Her robot için aşağıdaki yapılandırma adımları gerçekleştirilmiştir:
+
+**Robot Ekleme:**
+1. CoppeliaSim'in model kütüphanesinden (`Models > Robots > Mobile > Pioneer P3DX`) hazır robot modeli sahneye sürüklenmiştir.
+2. Robot birden fazla kopyalanarak çoklu robot ortamı oluşturulmuştur.
+3. Her robot için benzersiz isim atanmıştır: `PioneerP3DX[0]`, `PioneerP3DX[1]`, `PioneerP3DX[2]`, vb.
+4. Robotlar farklı başlangıç konumlarına yerleştirilmiş ve yönelim açıları ayarlanmıştır.
+
+**LIDAR Sensörünün Monte Edilmesi:**
+1. `Models > Components > Sensors` altından `2D laser scanner` sensör modeli seçilmiştir.
+2. Sensör, robotun üst plakasına (`connection` noktasına) bağlanmıştır.
+3. Sensör parametreleri ayarlanmıştır:
+   - Görüş açısı (FOV): 180 derece
+   - Menzil: 2.0 metre
+   - Tarama çözünürlüğü: 1 derece aralıklarla 180 ışın
+4. Sensör nesnesi robot hiyerarşisine dahil edilmiştir (`LaserScanner2D` olarak adlandırılmıştır).
+
+**[WORD'E EKLENECEK: Şekil 5.1 CoppeliaSim Simülasyon Ortamı]**
+
+Şekil 5.1'de CoppeliaSim'in genel arayüzü görülmektedir. Sol tarafta model tarayıcısı ile hazır robot modelleri listelenmekte, ortada sahne hiyerarşisi yer almaktadır. Sağ tarafta ise simülasyon sahnesinin 3D görünümü bulunmakta olup, zemin ızgarası üzerinde beyaz renkli duvar engelleri ve Pioneer P3DX robotu görülmektedir.
+
+#### 5.1.4 Python ile İletişim Kurulumu (ZMQ Remote API)
+
+Robotların kontrolü ve sensör verilerinin okunması için CoppeliaSim ile Python arasında iletişim kurulmuştur. İletişim, **ZMQ** tabanlı Remote API ile sağlanmış olup, bu sayede Python kodu ile simülasyon arasında senkron ve hızlı veri akışı elde edilmiştir.
+
+**Bağlantı Kurulumu:**
+```python
+from coppeliasim_zmqremoteapi_client import RemoteAPIClient
+# CoppeliaSim ile bağlantı kurulması
+client = RemoteAPIClient()
+sim = client.getObject('sim')
+# Simülasyonun başlatılması
+sim.startSimulation()
+```
+
+**Robot ve Sensör Nesnelerine Erişim:**
+```python
+# Robot motor handle'larının alınması
+left_motor = sim.getObject('/PioneerP3DX[0]/leftMotor')
+right_motor = sim.getObject('/PioneerP3DX[0]/rightMotor')
+
+# LIDAR sensör handle'ının alınması
+lidar_sensor = sim.getObject('/PioneerP3DX[0]/LaserScanner2D/sensor')
+lidar_joint = sim.getObject('/PioneerP3DX[0]/LaserScanner2D/joint')
+
+# Robot pozisyonunun okunması
+position = sim.getObjectPosition(robot_handle, sim.handle_world)
+orientation = sim.getObjectOrientation(robot_handle, sim.handle_world)
+```
+
+**Motor Kontrolü:**
+```python
+# Diferansiyel sürüş - tekerlek hızlarının ayarlanması
+sim.setJointTargetVelocity(left_motor, left_velocity)
+sim.setJointTargetVelocity(right_motor, right_velocity)
+```
+
+**LIDAR Verisi Okuma:**
+```python
+# Sensörü döndürerek tarama yapma
+for angle in range(-90, 91, 1):  # -90° ile +90° arası
+    sim.setJointPosition(lidar_joint, math.radians(angle))
+    result = sim.handleProximitySensor(lidar_sensor)
+    if result[0] > 0:  # Engel tespit edildi
+        distance = result[1]
+        # Engel koordinatlarının hesaplanması
+```
+
+#### 5.1.5 Kontrol ve Algoritma Entegrasyonu
+
+Robotların kontrolü, CoppeliaSim içerisinde script tabanlı kontrol yerine harici Python algoritmaları ile sağlanmıştır. Bu yaklaşım, algoritma geliştirme ve hata ayıklama sürecini kolaylaştırmıştır.
+
+**Simülasyon Döngüsü:**
+```python
+while simulation_running:
+    # 1. Sensör verilerini oku
+    for robot in robots:
+        robot.read_lidar()
+        robot.update_map_with_lidar()
+    
+    # 2. Görev atama
+    task_manager.assign_tasks()
+    
+    # 3. Yol planlama ve hareket
+    for robot in robots:
+        if robot.has_task():
+            robot.plan_path_to_target()
+            robot.move_to_waypoint()
+    
+    # 4. GUI güncelleme
+    gui.update_visualization()
+    
+    # Simülasyon adımı (~50ms)
+    sim.step()
+```
+
+Görev atama algoritmaları, çoklu robotlar arasında iş yükünün dengeli bir şekilde dağıtılmasını hedefleyecek biçimde tasarlanmıştır. Her robot, kendisine atanan göreve göre hedef noktasına yönlendirilmiş ve çarpışmalardan kaçınarak hareket etmesi sağlanmıştır.
+
+CoppeliaSim'in sunduğu senaryo bazlı simülasyon imkânları sayesinde, farklı görev sayıları, robot sayıları ve çevresel koşullar altında sistemin performansı analiz edilmiştir. Böylece geliştirilen görev atama algoritmalarının doğruluğu ve ölçeklenebilirliği değerlendirilmiştir.
 
 ### 5.2 Robot Modeli: Pioneer P3DX
-Kullanılan robot modeli **Pioneer P3DX**'tir. Bu robot diferansiyel sürüş (differential drive) mekanizmasına sahiptir; yani iki bağımsız tekerlek motorunun hız farklarıyla yönlendirme yapılır. Robotun modeline aşağıdaki bileşenler entegre edilmiştir:
--   **İki adet DC (Direct Current) Motor:** `leftMotor` ve `rightMotor` jointleri ile kontrol edilir.
--   **Gövde:** Robotun fiziksel sınırlarını belirleyen bounding box.
--   **LIDAR Bağlantı Noktası:** Sensörün monte edildiği üst plaka.
+
+Bu projede kullanılan robot modeli, robotik araştırmalarında yaygın olarak tercih edilen **Pioneer P3DX**'tir. Pioneer P3DX, MobileRobots (şimdi Adept Technology) tarafından geliştirilen, eğitim ve araştırma amaçlı tasarlanmış bir mobil robot platformudur.
+
+#### 5.2.1 Robot Özellikleri
+
+Pioneer P3DX, **diferansiyel sürüş (differential drive)** mekanizmasına sahiptir. Bu sürüş sistemi, iki bağımsız tekerlek motorunun hız farklarıyla yönlendirme yapılmasını sağlar:
+- Her iki tekerlek aynı hızda döndüğünde robot doğrusal hareket eder.
+- Tekerlekler farklı hızlarda döndüğünde robot belirli bir yarıçapta döner.
+- Tekerlekler ters yönde döndüğünde robot yerinde dönüş yapabilir.
+
+[WORD'E EKLENECEK: Tablo 5.1: Pioneer P3DX Robot Özellikleri]
+
+**Fiziksel Özellikler:**
+| Özellik | Değer |
+|---------|-------|
+| Boyutlar | 45cm x 38cm x 22cm (UxGxY) |
+| Ağırlık | ~9 kg |
+| Maksimum Hız | 1.2 m/s |
+| Tekerlek Çapı | 16.5 cm |
+| Dingil Mesafesi | 32 cm |
+
+#### 5.2.2 Robot Bileşenleri
+
+CoppeliaSim'deki Pioneer P3DX modeline aşağıdaki bileşenler entegre edilmiştir:
+
+**Motor Sistemi:**
+-   **İki adet DC (Direct Current) Motor:** `leftMotor` ve `rightMotor` jointleri ile kontrol edilir. Bu motorlar, `sim.setJointTargetVelocity()` API fonksiyonu aracılığıyla hız kontrolü sağlar.
+-   **Destek Tekerleği:** `caster_freeJoint` ile serbest hareket eden destekleyici üçüncü tekerlek.
+
+**Gövde ve Fizik:**
+-   **Görünür Gövde (`visible`):** Robotun fiziksel sınırlarını belirleyen bounding box. Çarpışma algılama için kullanılır.
+-   **Kütle ve Atalet:** Bullet 2.78 fizik motoru tarafından gerçekçi hareket simülasyonu için hesaplanır.
+
+**Sensör Bağlantısı:**
+-   **LIDAR Bağlantı Noktası:** `connection` nesneleri aracılığıyla sensörün monte edildiği üst plaka 
+
+**[Word'e Eklenecek: Şekil 5.2: Pioneer P3DX Robot Modeli]**
+
+Şekil 5.2'de CoppeliaSim ortamında Pioneer P3DX robotunun yakın çekim görünümü. Robotun kırmızı gövdesi, siyah üst plakası, iki adet sürüş tekeri ve üzerinde mavi kutu olarak görülen 2D LIDAR sensörü (LaserScanner2D) net olarak ayırt edilmektedir. Robot, zemin ızgarası üzerinde konumlandırılmış durumdadır.
 
 ### 5.3 Sensör Konfigürasyonu
-Robot üzerinde çevre algılama için 2D LIDAR sensörü simüle edilmiştir.
--   **Sensör Tipi:** Proximity Sensor (Scanning Mode).
--   **FOV (Field of View - Görüş Açısı):** 180 derece (ön tarafı tarar).
--   **Menzil:** 2.0 metre ile 5.0 metre arasında yapılandırılabilir (varsayılan: 2m).
--   **Çalışma Prensibi:** `Robot.read_lidar()` fonksiyonu, sensörü bir eklem (joint) üzerinde döndürerek belirli açılarda ışın gönderir (`sim.handleProximitySensor`). Geri dönen ışınların mesafesi hesaplanarak engel koordinatları (`x, y`) elde edilir.
+
+Robot üzerinde çevre algılama için 2D LIDAR (Light Detection and Ranging) sensörü simüle edilmiştir. LIDAR sensörü, robotun çevresindeki engelleri gerçek zamanlı olarak tespit etmesini sağlayan kritik bir bileşendir.
+
+#### 5.3.1 Sensör Teknik Özellikleri
+
+[WORD'E EKLENECEK: Tablo 5.2: LIDAR Sensör Teknik Özellikleri]
+
+| Parametre | Değer | Açıklama |
+|-----------|-------|----------|
+| Sensör Tipi | Proximity Sensor (Scanning Mode) | CoppeliaSim'in yerleşik yakınlık sensörü |
+| FOV (Görüş Açısı) | 180 derece | Robotun ön tarafını tarar (-90° ile +90° arası) |
+| Menzil | 2.0 - 5.0 metre | Yapılandırılabilir, varsayılan 2m |
+| Açısal Çözünürlük | 1 derece | Her 1 derecede bir ışın gönderilir (180 ışın) |
+| Güncelleme Hızı | 10 Hz | Her 100ms'de bir tam tarama |
+
+#### 5.3.2 LIDAR Çalışma Prensibi
+
+Sensörün çalışma mantığı aşağıdaki şekilde gerçekleştirilmiştir:
+
+1. **Tarama Başlatma:** `Robot.read_lidar()` fonksiyonu çağrılır.
+2. **Açısal Döngü:** Sensör, `lidar_joint` eklemi üzerinde -90° ile +90° arasında döndürülür.
+3. **Işın Gönderme:** Her açıda `sim.handleProximitySensor()` fonksiyonu ile ışın gönderilir.
+4. **Mesafe Ölçümü:** Işının bir engele çarpması durumunda çarpma noktasına olan mesafe hesaplanır.
+5. **Koordinat Dönüşümü:** Polar koordinatlar (açı, mesafe) Kartezyen koordinatlara (x, y) dönüştürülür.
+6. **Harita Güncelleme:** Tespit edilen engeller `AStarPlanner.obstacle_map` üzerinde işaretlenir.
+
+```python
+def read_lidar(self):
+    """LIDAR sensör verilerini okur ve engel noktalarını döndürür"""
+    obstacle_points = []
+    for angle_deg in range(-90, 91, 1):
+        angle_rad = math.radians(angle_deg)
+        self.sim.setJointPosition(self.lidar_joint, angle_rad)
+        result = self.sim.handleProximitySensor(self.lidar_sensor)
+        if result[0] > 0:  # Engel tespit edildi
+            distance = result[1]
+            # Robotun dünya koordinatlarına dönüştürme
+            world_x = self.x + distance * math.cos(self.theta + angle_rad)
+            world_y = self.y + distance * math.sin(self.theta + angle_rad)
+            obstacle_points.append((world_x, world_y))
+    return obstacle_points
+```
+
+**[Word'e Eklenecek: Şekil 5.3: Robot Yapı Ağacı (Scene Hierarchy)]**
+
+Şekil 5.3'de CoppeliaSim sahne hiyerarşisinde Pioneer P3DX robotunun bileşen yapısı görülmektedir. Ana nesne `PioneerP3DX[0]` altında `rightMotor` ve `leftMotor`, `caster_freeJoint` (destek tekerlek eklemi), `visible` (görünür gövde) ve `LaserScanner2D` (2D LIDAR sensörü) alt bileşenleri yer almaktadır. LIDAR sensörü kendi içinde `body`, `joint` ve `sensor` nesnelerini barındırmaktadır. Ayrıca `connection[0-10]` bağlantı noktaları robotun diğer nesnelerle etkileşim sağlamasına olanak tanımaktadır.
 
 ### 5.4 Ortam (Harita) Tasarımı
-Simülasyon ortamı, 15m x 15m boyutlarında düz bir zemin üzerine kurulmuştur. Ortamda şunlar bulunur:
--   **Duvarlar:** Sabit (statik) engeller.
--   **Kutular/Silindirler:** Robotların kaçınması gereken engeller.
--   **Diğer Robotlar:** Hareketli (dinamik) engeller.
-Harita, yazılım tarafında 50x50 bir ızgara (grid) olarak temsil edilir. Her grid hücresi yaklaşık 30cm x 30cm fiziksel alana denk gelir.
+
+Simülasyon ortamı, robotların görev atama ve yol planlama algoritmalarını test edebilecekleri gerçekçi bir senaryo sunmak amacıyla özenle tasarlanmıştır.
+
+#### 5.4.1 Fiziksel Ortam Boyutları
+
+Simülasyon ortamı aşağıdaki özelliklere sahiptir:
+
+[WORD'E EKLENECEK: Tablo 5.3: Simülasyon Ortamı Özellikleri]
+
+| Parametre | Değer | Açıklama |
+|-----------|-------|----------|
+| Zemin Boyutu | 15m x 15m | Düz kare zemin |
+| Grid Çözünürlüğü | 50 x 50 hücre | Her hücre ~30cm x 30cm |
+| Zemin Tipi | Checkered (Damalı) | Görsel referans için ızgaralı desen |
+
+#### 5.4.2 Engel Türleri
+
+Ortamda farklı türde engeller bulunmaktadır:
+
+**Statik (Durağan) Engeller:**
+-   **Duvarlar:** Dikdörtgen prizma şeklinde, 2m uzunluğunda ve 80cm yüksekliğinde beyaz renkli engeller. Labirent benzeri bir yapı oluşturmak için farklı açılarda yerleştirilmiştir.
+-   **Kutular:** Kare veya dikdörtgen şeklinde zemine yerleştirilmiş statik engeller.
+-   **Silindirler:** Dairesel kesitli engeller.
+
+**Dinamik (Hareketli) Engeller:**
+-   **Diğer Robotlar:** Aynı ortamda hareket eden diğer Pioneer P3DX robotları, birbirleri için hareketli engel teşkil eder. Çarpışma önleme algoritması bu durumu dikkate alır.
+
+#### 5.4.3 Grid Harita Temsili
+
+Fiziksel ortam, yazılım tarafında iki boyutlu bir ızgara (grid) haritası olarak temsil edilmektedir:
+
+```python
+# Harita parametreleri
+GRID_SIZE = 50          # 50x50 hücre
+CELL_SIZE = 0.3         # Her hücre 30cm x 30cm
+WORLD_SIZE = 15.0       # 15m x 15m fiziksel alan
+
+# Koordinat dönüşümü: Dünya -> Grid
+def world_to_grid(world_x, world_y):
+    grid_x = int((world_x + WORLD_SIZE/2) / CELL_SIZE)
+    grid_y = int((world_y + WORLD_SIZE/2) / CELL_SIZE)
+    return (grid_x, grid_y)
+
+# Engel haritası: 0 = serbest, 1 = engel
+obstacle_map = [[0 for _ in range(GRID_SIZE)] for _ in range(GRID_SIZE)]
+```
+
+**Grid Hücre Durumları:**
+- **Serbest (0):** Robot bu hücreden geçebilir.
+- **Engel (1):** Bu hücrede engel var, robot geçemez.
+- **Bilinmeyen (-1):** Henüz keşfedilmemiş alan (opsiyonel).
+
+**[Word'e Eklenecek: Şekil 5.4: Simülasyon Ortamı - Üst Görünüm]**
+
+Şekil 5.4'de Haritanın kuş bakışı  görünümü. Damalı zemin ızgarası üzerinde beş adet Pioneer P3DX robotu  farklı konumlara yerleştirilmiştir. Robotların arasında beyaz renkli, farklı açılarda konumlandırılmış duvar engelleri dağınık şekilde bulunmaktadır. Bu düzen, robotların dinamik engelden kaçınma ve yol planlama yeteneklerinin test edilmesi için tasarlanmıştır.
+
+**[Word'e Eklenecek: Şekil 5.5: PyQt5 GUI - Ana Arayüz]**
+
+Şekil 5.5'de Geliştirilen PyQt5 tabanlı kullanıcı arayüzünün tam görünümü. Sol üstte "Ana Harita" görselleştirmesi yer almakta olup, tüm robotların (R1, R2) konumları ve tespit edilen engeller (siyah bloklar) grid üzerinde gösterilmektedir. Burada statik engeller simülasyon üzerinden alınarak kullanıcının tüm haritadaki engelleri görerek uygun görev yeri seçmesine olanak tanır. Sağ üstte "Yerel Harita" seçilen robotun LIDAR görüş alanını (sarı yarım daire) ve algıladığı engelleri göstermektedir. Burada ise her robotun kendi haritası görselleştirilerek kullanıcıya sunulur. Sağ tarafta mor renkli "Görev Atama Paneli" bulunmakta olup görev tipi seçimi (GOTO, DELIVER, RETURN, PATROL), hedef koordinatları girişi ve öncelik ayarı yapılabilmektedir. Alt kısımda "Simülasyonu Başlat", "Devam Ettir" ve "Durdur ve Kapat" kontrol butonları ile "Görev Listesi" paneli yer almaktadır.
 
 ---
 
-## 6. Uygulama Detayları
-
-### 6.1 Geliştirme Ortamı ve Araçlar
--   **Programlama Dili:** Python 3.x
--   **Simülasyon API:** `coppeliasim_zmqremoteapi_client`
--   **Görselleştirme:** PyQt5 (Python Qt bindings)
--   **IDE (Integrated Development Environment):** Visual Studio Code
--   **Sürüm Denetim Sistemi:** Git (GitHub üzerinde barındırılmaktadır)
-
-### 6.2 Proje Dosya Yapısı
-```
-CoppeliaSim/
-├── main.py              # Ana program dosyası
-├── task_manager.py      # Görev yöneticisi modülü
-├── robot.py             # Robot kontrol modülü
-├── planner.py           # A* yol planlama modülü
-├── task.py              # Görev veri yapısı
-├── map_visualizer.py    # PyQt5 GUI modülü
-├── constants.py         # Sabitler ve enum tanımları
-└── utils.py             # Yardımcı fonksiyonlar
-```
-
-### 6.3 Yazılım Mimarisi ve Modül Açıklamaları
-
-#### Ana Program (`main.py`)
-Uygulamanın giriş noktasıdır.
--   CoppeliaSim ile ZMQ bağlantısını kurar.
--   Robot nesnelerini oluşturur ve Task Manager'a kaydeder.
--   GUI callback fonksiyonlarını (`on_start`, `on_stop`, `on_update`) tanımlar.
--   `on_update()` fonksiyonu simülasyon döngüsünde çağrılarak sistem durumunu günceller.
-
-#### Görev Yöneticisi (`task_manager.py`)
-Görev havuzunu ve robot atamalarını yönetir.
--   `create_xxx_task()` fonksiyonları ile görev nesneleri oluşturur.
--   `assign_tasks()` fonksiyonu müsait robotları belirleyerek görev ataması yapar.
--   `update()` fonksiyonu her döngüde görev durumlarını kontrol eder.
-
-#### Robot Modülü (`robot.py`)
-Her robotun simülasyon ortamıyla etkileşimini yönetir.
--   `read_lidar()`: LIDAR sensöründen mesafe verilerini okur.
--   `detect_obstacles_from_lidar()`: Ham sensör verilerini dünya koordinatlarına dönüştürür.
--   `move_to_waypoint()`: Orantısal kontrolcü (P-Controller) ile hedefe yönelir.
--   `execute_task()`: Görev tipine göre uygun navigasyon fonksiyonunu çağırır.
-
-#### Yol Planlayıcı (`planner.py`)
-A* algoritması ile yol hesaplama işlemlerini gerçekleştirir.
--   `world_to_grid()` / `grid_to_world()`: Koordinat dönüşümleri yapar.
--   `find_path()`: A* algoritmasını çalıştırarak en kısa yolu hesaplar.
--   `mark_obstacle()` / `remove_obstacle()`: Engel haritasını günceller.
--   `check_and_remove_obstacles_in_range()`: LIDAR menzilinde görülmeyen engelleri temizler.
-
-#### Görev Modülü (`task.py`)
-Görev veri yapısını ve durum yönetimini tanımlar.
--   `TaskType`: Görev tiplerini tanımlayan enum (GOTO, PATROL, DELIVER, RETURN).
--   `TaskStatus`: Görev durumlarını tanımlayan enum (PENDING, ASSIGNED, IN_PROGRESS, COMPLETED, FAILED).
--   Görev parametreleri: hedef koordinatları, waypoint listesi, öncelik değeri.
-
-#### Görselleştirme Modülü (`map_visualizer.py`)
-PyQt5 tabanlı kullanıcı arayüzünü sağlar.
--   `MapCanvas`: Grid haritasını, robotları ve yolları çizen widget.
--   Görev oluşturma, simülasyon kontrolü ve durum izleme fonksiyonları.
--   Simülasyon verileri ile gerçek zamanlı senkronizasyon.
-
-#### Sabitler Modülü (`constants.py`)
-Sistem genelinde kullanılan parametreleri merkezi olarak tanımlar.
--   Grid boyutları ve çözünürlük değerleri.
--   LIDAR menzili ve tarama parametreleri.
--   Robot hız limitleri ve güvenlik mesafesi.
-
----
-
-## 7. Test ve Sonuçlar
+## 6. Test ve Sonuçlar
 
 Bu bölümde sistemin test edilmesi için uygulanan yöntemler, test senaryoları ve elde edilen sonuçlar sunulmaktadır.
 
-### 7.1 Test Yaklaşımı
+### 6.1 Test Yaklaşımı
 
-Sistem aşağıdan yukarıya (bottom-up) yaklaşımıyla test edilmiştir:
+Her test seviyesi için belirlenen kapsam ve bu kapsamda gerçekleştirilen test senaryoları aşağıda sunulmaktadır.
 
-| Test Seviyesi | Kapsam | Açıklama |
-|---------------|--------|----------|
-| Birim Testi | Algoritmalar | A* yol bulma doğruluğu, koordinat dönüşümleri |
-| Entegrasyon Testi | Modüller | Robot-CoppeliaSim iletişimi, sensör veri akışı |
-| Sistem Testi | Tüm sistem | GUI üzerinden görev atama ve tamamlama |
+### 6.2 Test Senaryoları ve Sonuçları
 
-### 7.2 Test Senaryoları ve Sonuçları
+#### 6.2.1 Birim Testleri
 
-| Senaryo | Açıklama | Sonuç |
-|---------|----------|-------|
-| Noktadan noktaya navigasyon | Engelsiz ortamda hedefe ulaşma | Başarılı |
-| Statik engelden kaçınma | Duvar algılama ve alternatif rota | Başarılı |
-| Dinamik engel tespiti | Hareket halinde yeni engele tepki | Başarılı |
-| Çoklu robot görev dağıtımı | En yakın robota görev atama | Başarılı |
+Birim testleri, sistemin temel algoritmalarının doğruluğunu doğrulamak amacıyla gerçekleştirilmiştir:
 
-### 7.3 Performans Ölçümleri
+[WORD'E EKLENECEK: Tablo 6.1: Birim Testleri]
 
-- **Yol Planlama Süresi:** A* algoritması 50x50 grid için ortalama 50ms altında yol hesaplamaktadır.
-- **LIDAR Güncelleme:** Sensör taraması ve harita güncellemesi 0.1 saniye aralıklarla yapılmaktadır.
-- **Hedef Hassasiyeti:** Robotlar hedeflerine 10-20cm toleransla ulaşmaktadır.
-- **Çarpışma Oranı:** Test süresince çarpışma yaşanmamıştır.
+| Test | Açıklama | Kabul Kriteri |
+|------|----------|---------------|
+| A* Yol Bulma | Engelsiz ortamda başlangıçtan hedefe en kısa yolun hesaplanması | Optimal yol bulunmalı |
+| Koordinat Dönüşümü | Grid-dünya koordinat dönüşümlerinin doğruluğu | Dönüşüm hatası < 1cm |
+| Heuristic Fonksiyonu | Öklid mesafesi hesaplamasının doğruluğu | Matematiksel doğruluk |
+
+#### 6.2.2 Entegrasyon Testleri
+
+Entegrasyon testleri, modüller arası iletişimin ve veri akışının doğruluğunu test etmek üzere tasarlanmıştır:
+
+[WORD'E EKLENECEK: Tablo 6.2: Entegrasyon Testleri]
+
+| Test | Açıklama | Kabul Kriteri |
+|------|----------|---------------|
+| Robot-CoppeliaSim İletişimi | ZMQ API üzerinden motor komutlarının iletimi | Komutlar hatasız iletilmeli |
+| LIDAR Sensör Okuma | Sensör verilerinin doğru okunması ve işlenmesi | Engel tespiti < 10cm hata |
+| Harita Güncelleme | LIDAR verilerinin grid haritasına işlenmesi | Engeller doğru konumda |
+
+#### 6.2.3 Sistem Testleri
+
+Sistem testleri, tüm bileşenlerin entegre çalışmasını ve kullanıcı senaryolarını doğrulamak için gerçekleştirilmiştir:
+
+[WORD'E EKLENECEK: Tablo 6.3: Sistem Testleri]
+
+| Senaryo | Açıklama | Kabul Kriteri |
+|---------|----------|---------------|
+| Noktadan noktaya navigasyon | Engelsiz ortamda hedefe ulaşma | Hedefe < 20cm toleransla ulaşım |
+| Statik engelden kaçınma | Duvar algılama ve alternatif rota | Çarpışma olmadan hedefe ulaşım |
+| Dinamik engel tespiti | Hareket halinde yeni engele tepki | Yeniden planlama < 1s |
+| Çoklu robot görev dağıtımı | En yakın robota görev atama | Greedy atamanın doğruluğu |
+
+#### 6.2.4 Test Senaryosu Ekran Görüntüleri
+
+**[WORD'E EKLENECEK: Şekil 6.1: Noktadan Noktaya Navigasyon Testi]**
+
+Şekil 6.1'de Arayüzde görev listesinde 2 robot için atanmış GOTO görevleri görünmektedir. Ana haritada robotların gidecekleri yollar engel haritası görünmektedir. R1 robotunun yolunun üzerinde engel olduğu ana haritadan anlaşılmaktadır. Yerel haritadan ise R1 robotunun engeli tanıması gereken mesafeye gelmediği sarı taralı alan ile görülmektedir. R2 robotunun da hedef noktaya yolu ana haritada gösterilmektedir.
+
+**[WORD'E EKLENECEK: Şekil 6.2: Engelden Kaçınma Testi Öncesi]**
+
+Şekil 6.2'de R1 robotunun duvara yaklaşırken planlanan ilk rota gösterilmektedir. Yerel harita duvar henüz algılanmadığı için alternatif yol bulma işlemi başlamamıştır. Ayrıca yerel harita da LIDAR tarama alanı sarı taralı alan ile algılanan hedefler ise kırmızı noktalar ile gösterilmektedir.
+
+**[WORD'E EKLENECEK: Şekil 6.3: Engelden Kaçınma Testi Sonrası]**
+Şekil 6.3’te R1 robotunun engeli algıladıktan sonra yeniden hesaplanan alternatif rotası görülmektedir. Önceki aşamada yerel haritada algılanmayan duvarların bu aşamada yerel haritaya eklendiği görülmektedir.
+
+**[WORD'E EKLENECEK: Şekil 6.4: Engelden Kaçınma Testi Hedefe Ulaşma Durumu]**
+Şekil 6.4’te robotun istenen hedefe engelleri algılayıp yeniden planlama yaparak başarıyla ulaştığı arayüzden görünmektedir.
+
+**[WORD'E EKLENECEK: Şekil 6.5: Çoklu Robot Görev Atama Durumu]**
+Şekil 6.5’te beş robot üzerinde çoklu görev senaryosu test edilmektedir. Atanılan görevler görev listesi panelinden görünmektedir. Ana haritada atanılan görevler yeşil kutucuklarla görünmektedir. Bu aşamada görevler robotlara henüz atanmamıştır.
+
+**[WORD'E EKLENECEK: Şekil 6.6: Çoklu Robot Görev Gerçekleştirmesi Durumu]**
+Şekil 6.6’da robotlara görevlerin greedy yaklaşımıyla dağıtılmış hali görünmektedir. Her robot kendi hedefi için yol planlamasını ve navigasyonunu yaptığı görülmektedir. Yerel haritada ise R3 robotunun taradığı alan ve oluşturduğu harita gösterilmektedir.
+
+**[WORD'E EKLENECEK: Şekil 6.7: Çoklu Robot Görev Dağıtımı - Görevlerin Başarıyla Tamamlanması]**
+
+Şekil 6.7'de tüm robotların kendilerine atanan görevleri başarıyla tamamladığı durum gösterilmektedir. Görev listesi panelinde görevlerin "Tamamlandı" durumuna geçtiği görülmektedir.
+
+### 6.3 Sürüm Denetim Sistemi
+
+Projenin geliştirilmesi sürecinde **Git** sürüm denetim sistemi kullanılmıştır. Kaynak kod, **GitHub** platformunda özel bir depoda (repository) barındırılmaktadır.
+
+**Kullanılan Git Yapısı:**
+- **Ana dal (main branch):** Kararlı ve test edilmiş kod sürümlerini içerir.
+- **Geliştirme dalları (feature branches):** Her yeni özellik için ayrı dallar oluşturulmuştur (örn: `feature/astar-planner`, `feature/task-manager`, `feature/gui`).
+- **Commit mesajları:** Yapılan değişiklikleri açıklayan anlamlı commit mesajları kullanılmıştır.
+
+**Sürüm Denetim Avantajları:**
+- Kod değişikliklerinin takibi ve gerektiğinde önceki sürümlere dönüş imkânı
+- Farklı özelliklerin paralel geliştirilmesi
+- Kod yedekleme ve felaket kurtarma
+- Geliştirme sürecinin dokümantasyonu
+
+### 6.4 Güvenlik Değerlendirmesi
+
+Bu proje bir simülasyon ortamında çalışan araştırma amaçlı bir yazılım olduğundan, kapsamlı bir **sızma testi (penetration testing)** gerçekleştirilmemiştir. Bunun nedenleri şunlardır:
+
+**Sistemin Güvenlik Profili:**
+- Yazılım, yerel makinede çalışan bir simülasyon ortamıdır ve dış ağlara açık değildir.
+- CoppeliaSim ile iletişim, localhost üzerinden ZMQ protokolü ile sağlanmaktadır.
+- Kullanıcı verisi işlenmemekte veya depolanmamaktadır.
+- Sistem, kritik altyapı veya üretim ortamında kullanılmamaktadır.
+
+**Alınan Temel Güvenlik Önlemleri:**
+- Girdi doğrulama: GUI üzerinden alınan koordinat değerleri sınır kontrolünden geçirilmiştir.
+- Hata yönetimi: Beklenmeyen durumlar için exception handling mekanizmaları kullanılmıştır.
 
 ---
 
-## 8. Tartışma
+## 7. Tartışma
 
-### 8.1 Karşılaşılan Zorluklar
+Bu bölümde, projenin geliştirilme sürecinde karşılaşılan teknik zorluklar, sistemin mevcut kısıtlamaları ve elde edilen sonuçların değerlendirilmesi sunulmaktadır.
 
-| Sorun | Açıklama | Uygulanan Çözüm |
-|-------|----------|-----------------|
-| Sensör gürültüsü | LIDAR verilerinde hatalı okumalar | Ardışık okumaların ortalaması alınarak filtreleme |
-| Rota osilasyonu | Dar geçitlerde sürekli yol değiştirme | Histerezis uygulanarak kararsızlık önlendi |
-| Bloke hedef | Hedefin engellerle çevrili olması | En yakın ulaşılabilir nokta hesaplanarak yönlendirme |
+### 7.1 Karşılaşılan Zorluklar ve Çözümler
 
-### 8.2 Sistemin Kısıtlamaları
+Proje geliştirme sürecinde aşağıdaki teknik zorluklarla karşılaşılmış ve her biri için uygun çözümler geliştirilmiştir:
 
-- Sistem sadece 2D düzlemde çalışmakta olup eğimli arazileri desteklememektedir.
-- Merkezi mimari, çok sayıda robot (100+) için iletişim darboğazı oluşturabilir.
-- Simülasyon ortamı gerçek dünya koşullarını tam olarak yansıtmamaktadır.
+#### 7.1.1 Engel Genişletme ve Dar Geçitlerde Geçiş Problemleri
+
+Güvenli navigasyon sağlamak amacıyla, algılanan engeller haritaya aktarılırken belirli bir oranla genişletilerek (inflation) işaretlenmektedir. Bu yaklaşım robotun engellere güvenli mesafede kalmasını sağlarken, beklenmeyen bir soruna yol açmıştır: Birbirine yakın konumlandırılmış ancak arasında robotun fiziksel olarak geçebileceği mesafe bulunan engellerde, genişletme işlemi bu boşluğu kapatmakta ve A* algoritması geçişi imkansız görmektedir.
+
+Ayrıca, robotlar dar geçitlerden geçerken LIDAR'ın her iki taraftan engel algılaması nedeniyle sürekli olarak alternatif rotalar hesaplanmış ve bu durum rota osilasyonuna neden olmuştur. Robot, bir noktada takılı kalarak ileri-geri hareket etmeye başlamıştır.
+
+**Uygulanan Çözümler:**
+- Engel genişletme oranı, robotun fiziksel boyutlarına göre optimize edilmiştir. Çok büyük genişletme dar geçitleri kapatırken, çok küçük genişletme çarpışma riskini artırmaktadır.
+- Yeniden planlama mekanizmasına bir gecikme eşiği eklenmiştir. Mevcut yolda engel tespit edildiğinde, yeniden planlama ancak engelin belirli bir süre boyunca (örneğin 3 ardışık okumada) algılanması durumunda tetiklenmektedir.
+- Bu yaklaşımlar, geçici gürültülerden kaynaklanan gereksiz yeniden planlamaları önlemiş ve dar geçitlerde daha kararlı navigasyon sağlamıştır.
+
+#### 7.1.2 Bloke Hedef Noktaları
+
+Test sırasında bazı hedef noktalarının engeller tarafından tamamen çevrildiği ve robotun bu noktalara ulaşamadığı durumlarla karşılaşılmıştır. Bu durum, A* algoritmasının yol bulamamasına ve robotun beklemede kalmasına neden olmuştur.
+
+**Uygulanan Çözüm:** `find_nearest_reachable_point()` fonksiyonu eklenerek, hedefin bloke olması durumunda en yakın ulaşılabilir nokta hesaplanmakta ve robot bu noktaya yönlendirilmektedir. Kullanıcı arayüzünde bu durum "Hedef bloke, en yakın noktaya gidiliyor" şeklinde bildirilmektedir.
+
+#### 7.1.3 Dinamik Engellerin Haritadan Silinmesi
+
+Dinamik engeller (hareketli nesneler veya geçici olarak konulan engeller) haritaya eklendikten sonra, engelin kaldırılması durumunda haritadan silinmesi konusunda zorluklar yaşanmıştır. LIDAR sensörü, engelin artık orada olmadığını tespit etse bile, daha önce işaretlenen hücreler engelli olarak kalmaya devam etmiştir. Bu durum, robotun aslında serbest olan alanları engelli olarak değerlendirmesine ve gereksiz yere uzun rotalar izlemesine neden olmuştur.
+
+**Uygulanan Çözüm:** `check_and_remove_obstacles_in_range()` fonksiyonu geliştirilmiştir. Bu fonksiyon, LIDAR tarama alanı içinde kalan ve sensör tarafından artık algılanmayan engel hücrelerini düzenli olarak kontrol etmekte ve bu hücreleri serbest olarak yeniden işaretlemektedir. Böylece dinamik ortam değişikliklerine uyum sağlanmıştır.
+
+#### 7.1.4 Çoklu Robot Koordinasyonu
+
+Birden fazla robotun aynı anda hareket ettiği senaryolarda, robotların birbirlerini engel olarak algılayıp sürekli yeniden planlama yapması performans sorunlarına yol açmıştır.
+
+**Uygulanan Çözüm:** Diğer robotların konumları dinamik engel olarak değil, öngörülebilir hareketli nesneler olarak ele alınmıştır. Robotlar arası minimum güvenlik mesafesi tanımlanmış ve yakınlaşma durumunda öncelik kuralları uygulanmıştır.
+
+### 7.2 Sistemin Kısıtlamaları
+
+Geliştirilen sistemin mevcut kısıtlamaları şunlardır:
+
+**Hareket Kısıtlamaları:**
+- Sistem sadece 2D düzlemde çalışmakta olup, eğimli araziler, yokuşlar veya merdiven gibi üç boyutlu yapılar desteklenmemektedir.
+- Robotlar yerinde dönüş (differential drive) mekanizması ile hareket etmekte olup, holonomik hareket kabiliyetine sahip değildir.
+
+**Mimari Kısıtlamaları:**
+- Merkezi görev atama mimarisi, çok sayıda robot (yaklaşık 10+ robot) durumunda iletişim yükünü artırabilir.
+- Tek bir kontrol noktası (single point of failure) riski bulunmaktadır; merkezi sistem arızalanırsa tüm robotlar etkilenir.
+
+**Simülasyon Kısıtlamaları:**
+- CoppeliaSim ortamı, gerçek dünyadaki tekerlek kayması, zemin sürtünmesi varyasyonları gibi fiziksel etkileri tam olarak modelleyememektedir.
+- Simülasyondaki sensör verileri, gerçek LIDAR sensörlerinin gürültü ve hata karakteristiklerini tam olarak yansıtmamaktadır.
+
+**Algoritma Kısıtlamaları:**
+- Greedy görev atama yaklaşımı, global optimum yerine yerel optimum çözümler üretebilir.
+- A* algoritması, büyük haritalar için hesaplama süresini artırabilir; bu nedenle grid çözünürlüğü 50x50 ile sınırlandırılmıştır.
+
+### 7.3 Maliyet ve Enerji Değerlendirmesi
+
+Bu proje, CoppeliaSim simülasyon ortamında gerçekleştirilmiş olup fiziksel donanım bileşeni içermemektedir. Ancak, sistemin gerçek dünya uygulamasına geçirilmesi durumunda aşağıdaki maliyet ve enerji analizleri referans olarak sunulmaktadır.
+
+#### 7.3.1 Tahmini Donanım Maliyet Analizi
+
+Gerçek dünya uygulaması için Pioneer P3DX veya eşdeğer bir mobil robot platformu kullanılması durumunda tahmini maliyetler:
+
+[WORD'E EKLENECEK: Tablo 7.1: Tahmini Donanım Maliyetleri]
+
+| Bileşen | Tahmini Maliyet |
+|---------|-----------------|
+| Mobil Robot Platformu (Pioneer P3DX veya eşdeğeri) | ~175.000 - 280.000 ₺ |
+| 2D LIDAR Sensörü (RPLidar A1/A2) | ~3.500 - 14.000 ₺ |
+| Gömülü Bilgisayar (Raspberry Pi / Jetson Nano) | ~3.000 - 70.000 ₺ |
+| Batarya ve Güç Yönetimi | ~3.500 - 17.000 ₺ |
+| Kablosuz İletişim Modülü (WiFi/ZigBee) | ~700 - 4.750 ₺ |
+| **Toplam (Robot Başına)** | **~185.700 - 385.750 ₺** |
+
+**Not:** Fiyatlar 2025 yılı piyasa koşullarına göre tahmini değerlerdir ve tedarikçiye, bölgeye ve sipariş miktarına göre değişiklik gösterebilir.
+
+#### 7.3.2 Tahmini Enerji Analizi
+
+Pioneer P3DX benzeri bir mobil robot platformu için tahmini enerji tüketim değerleri:
+
+[WORD'E EKLENECEK: Tablo 7.2: Tahmini Enerji Tüketimi]
+
+| Çalışma Modu | Güç Tüketimi | Açıklama |
+|--------------|--------------|----------|
+| Minimum (Bekleme) | ~5 - 10 W | Motorlar kapalı, sadece sensörler ve kontrol kartı aktif |
+| Uyku (Sleep) | ~2 - 5 W | Düşük güç modu, periyodik uyandırma |
+| Aktif (Normal Hareket) | ~20 - 40 W | Normal hızda hareket, LIDAR taraması aktif |
+| Maksimum (Tam Yük) | ~50 - 80 W | Maksimum hızda hareket, tüm sensörler aktif |
+
+**Batarya Ömrü Tahmini:**
+- 12V 7Ah batarya (84 Wh) ile aktif modda: ~2 - 4 saat sürekli çalışma
+- Enerji tasarrufu modu ile: ~4 - 6 saat çalışma
+
+**Not:** Bu değerler, gerçek Pioneer P3DX robot spesifikasyonları ve benzer mobil robot platformlarından elde edilen referans verilere dayanmaktadır. Gerçek uygulama aşamasında detaylı enerji profili çıkarılacaktır.
 
 ---
 
-## 9. Sonuç ve Gelecek Çalışmalar
+## 8. Sonuç ve Gelecek Çalışmalar
 
-### 9.1 Sonuç
+### 8.1 Sonuç
 
 Bu projede, CoppeliaSim simülasyon ortamında çalışan Python tabanlı bir çoklu robot görev atama sistemi tasarlanmış ve gerçeklenmiştir. Projenin temel hedefleri olan otonom navigasyon, dinamik engelden kaçınma ve merkezi görev atama başarıyla sağlanmıştır.
 
-Geliştirilen sistem:
-- A* algoritması ile optimum yol planlama gerçekleştirmektedir.
-- LIDAR sensör verileriyle dinamik harita güncellemesi yapmaktadır.
-- Greedy yaklaşımıyla verimli görev dağıtımı sağlamaktadır.
-- PyQt5 tabanlı arayüz ile gerçek zamanlı izleme sunmaktadır.
+Yapılan testler sonucunda, geliştirilen sistemin belirlenen hedefleri büyük ölçüde karşıladığı görülmüştür:
 
-### 9.2 Gelecek Çalışmalar
+- **Otonom navigasyon:** Robotlar A* algoritması ile en kısa yolu bularak hedeflerine başarıyla ulaşmıştır.
+- **Dinamik engelden kaçınma:** LIDAR verileri ile yol üzerindeki engeller tespit edilerek yeniden planlama yapılabilmektedir.
+- **Merkezi görev atama:** Greedy yaklaşımı ile görevler uygun robotlara verimli şekilde dağıtılmaktadır.
+- **Gerçek zamanlı görselleştirme:** PyQt5 tabanlı GUI ile robot konumları ve görev durumları anlık olarak izlenebilmektedir.
 
-| Geliştirme Alanı | Açıklama |
-|------------------|----------|
-| ROS Entegrasyonu | Sistemin gerçek robotlarda (TurtleBot, P3DX) çalıştırılması |
-| Dağıtık Mimari | Merkezi yapı yerine robotlar arası iletişim (Auction Protocol) |
-| Enerji Yönetimi | Görev atamada batarya durumunun değerlendirilmesi |
-| SLAM Entegrasyonu | Gelişmiş haritalama algoritmaları ile çözünürlük artırımı |
+### 8.2 Gelecek Çalışmalar
+
+Mevcut sistem birden fazla robotu koordine edebilmektedir; ancak daha fazla sayıda (10+ robot) robotu koordine etmek için sistem üzerinde iyileştirmeler yapılması gerekmektedir.
+
+Gelecekte yapılması planlanan çalışmalar şunlardır:
+
+- **Dağıtık Mimari:** Merkezi yapı yerine robotlar arası iletişim protokolleri (Auction Protocol, Contract Net) kullanılarak ölçeklenebilirlik artırılacaktır.
+- **Gelişmiş Görev Atama Algoritmaları:** Mevcut Greedy yaklaşımının yanı sıra Macar Algoritması, CBBA ve metasezgisel yöntemler sisteme entegre edilip karşılaştırmalı testler yapılacaktır.
+- **Heterojen Robot Desteği:** Farklı robot türlerinin eklenmesiyle, farklı yeteneklere sahip robotların çeşitli görevleri yerine getirebileceği heterojen bir sistem oluşturulacaktır.
+- **Çok Görevli Robot Desteği (ST → MT):** Mevcut sistemde robotlar tek seferde yalnızca bir görevi (Single-Task) yerine getirebilmektedir. Gelecek çalışmalarda robotların birden fazla görevi eşzamanlı olarak yürütebileceği (Multi-Task) bir yapıya geçiş sağlanacaktır.
+- **Zaman Planlamalı Görev Atama (IA → TA):** Anlık görev ataması (Instantaneous Assignment) yerine, görevlerin gelecekteki zaman dilimlerine planlanarak atandığı zaman genişletilmiş görev atama (Time-extended Assignment) yaklaşımına geçilecektir.
+- **ROS Entegrasyonu:** Sistemin gerçek robotlarda test edilmesi için ROS entegrasyonu sağlanacaktır.
+- **Gelişmiş Sensör Füzyonu:** LIDAR'ın yanı sıra kamera ve ultrasonik sensör verileriyle daha güvenilir çevre algılama sağlanacaktır.
 
 ---
 
